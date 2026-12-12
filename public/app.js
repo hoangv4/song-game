@@ -281,8 +281,9 @@
     for (let k = 0; k < 9 && hi - lo > 4; k++) { const m = (lo + hi) / 2; set(m); if (el.offsetHeight <= avail) lo = m; else hi = m; }
     set(lo);
   }
-  const refit = () => requestAnimationFrame(fit);
-  addEventListener("resize", refit);
+  const refit = () => { fit(); requestAnimationFrame(fit); };
+  addEventListener("resize", () => requestAnimationFrame(fit)); // once per frame while the window is being resized
+  if (document.fonts) document.fonts.addEventListener("loadingdone", () => requestAnimationFrame(fit)); // text gets a little wider once the web fonts arrive
 
   // ---------- views ----------
   const fmt = (n) => (n == null ? "n/a" : n.toLocaleString("en-US"));
@@ -291,10 +292,10 @@
   if (VT) document.documentElement.classList.add("vt");
   let shown = null;
   function show(view) { // switch screens; a short crossfade where the browser supports it
-    const swap = () => { for (const v of ["title", "menu", "stats", "game", "ult"]) $("#" + v).hidden = view !== v; $("#bar").hidden = view !== "game"; scrollTo(0, 0); };
+    const swap = () => { for (const v of ["title", "menu", "stats", "game", "ult"]) $("#" + v).hidden = view !== v; $("#bar").hidden = view !== "game"; scrollTo(0, 0); if (view === "game") fit(); };
     const from = shown; shown = view;
     if (!VT || S.calm || from === view || !from) return swap();
-    try { document.startViewTransition(swap).updateCallbackDone.then(refit, refit); } catch { swap(); }
+    try { document.startViewTransition(() => { swap(); fit(); }); } catch { swap(); }
   }
   const grade = (sc) => (sc >= 95 ? "S" : sc >= 85 ? "A" : sc >= 70 ? "B" : sc >= 50 ? "C" : "D");
 
