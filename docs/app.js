@@ -126,7 +126,7 @@
       else if (ytP && ytP.getCurrentTime) song.pos = ytP.getCurrentTime() || 0;
     } catch {}
   }
-  function stopAudio() { savePos(); S.token++; audio.pause(); stopYT(); S.playing = -1; document.querySelectorAll(".card").forEach((c) => { c.classList.remove("active"); setProg(c, 0); const p = c.querySelector(".play"); if (p) p.textContent = "▶"; }); }
+  function stopAudio() { savePos(); S.token++; softPause(); stopYT(); S.playing = -1; document.querySelectorAll(".card").forEach((c) => { c.classList.remove("active"); setProg(c, 0); const p = c.querySelector(".play"); if (p) p.textContent = "▶"; }); }
   function setProg(card, f) { const b = card && card.querySelector(".bar-prog"); if (b) b.style.transform = `scaleX(${f})`; }
   // wait for the next screen refresh (smooth progress bars), but never longer than 100 ms so clips still end on time in a background tab
   const nextFrame = () => new Promise((r) => { const t = setTimeout(r, 100); requestAnimationFrame(() => { clearTimeout(t); r(); }); });
@@ -178,7 +178,20 @@
   // previews play a bit under full level so YouTube clips (which cannot go above 100%) are not quieter than them
   const PREVIEW_LEVEL = 0.37; // songs that could not be measured: kept in line with LUFS_TARGET
   const auVol = () => S.vol * (audio === plainAudio ? PREVIEW_LEVEL : 1);
-  function setAuVol(v) { if (boost && audio === boost.el) { audio.volume = 1; boost.out.gain.value = v; } else audio.volume = v; }
+  function setAuVol(v) { // volume changes glide over ~15 ms instead of jumping (a jump is an audible click)
+    if (boost && audio === boost.el) { audio.volume = 1; const p = boost.out.gain, t = boost.ctx.currentTime; p.cancelScheduledValues(t); p.setTargetAtTime(v, t, 0.015); }
+    else audio.volume = Math.max(0, Math.min(1, v));
+  }
+  function muteNow() { // silence before a new song is loaded, so nothing left over from the last one can leak out
+    if (boost && audio === boost.el) { const p = boost.out.gain, t = boost.ctx.currentTime; p.cancelScheduledValues(t); p.setValueAtTime(0, t); } else audio.volume = 0;
+  }
+  let pauseT = 0, lastStop = 0;
+  function softPause() { // fade out for 30 ms, then pause: a hard stop in the middle of a sound clicks
+    lastStop = performance.now(); const el = audio;
+    if (boost && el === boost.el && !el.paused) { const p = boost.out.gain, t = boost.ctx.currentTime; p.cancelScheduledValues(t); p.setValueAtTime(p.value, t); p.linearRampToValueAtTime(0, t + 0.03); clearTimeout(pauseT); pauseT = setTimeout(() => { if (audio !== el || S.playing < 0) el.pause(); }, 40); }
+    else el.pause();
+  }
+  const FADE_IN_MS = 70, FADE_DELAY_MS = 30; // start silent for a moment, then fade in
   function applyVol() { setAuVol(auVol()); audio.muted = S.muted; try { if (ytP && ytP.setVolume) { ytP.setVolume(ytVol()); S.muted ? ytP.mute() : ytP.unMute(); } } catch {} }
   async function playYT(i, ms, my, song, card, manual) {
     const fail = () => { stopYT(); card.classList.remove("active"); card.querySelector(".play").textContent = "▶"; if (S.token === my) markFail(card, "YouTube would not play this one"); return S.token === my; };
@@ -234,12 +247,19 @@
     if (!song.preview) return giveUp("No preview found for this song");
     if (song.lufs == null) { await Promise.race([measureLoudness(song), sleep(1500)]); if (S.token !== my) return false; } // usually already measured
     const g = song.norm ? song.norm : (song.gain || 1) * PREVIEW_LEVEL;
+    const wait = 45 - (performance.now() - lastStop); if (wait > 0) { await sleep(wait); if (S.token !== my) return false; } // let the last song finish fading out
+    clearTimeout(pauseT); audio.pause();
     const el = song.norm || song.gain > 1 ? boostAudio(g) : plainAudio; // measured songs play through the level + compressor chain
     if (el !== audio) { audio.pause(); audio = el; }
-    audio.src = song.preview; setAuVol(auVol()); audio.muted = S.muted;
+    muteNow(); audio.pause(); audio.src = song.preview; audio.muted = S.muted;
+    let tPlay = 0, faded = false;
     try {
       await new Promise((ok, no) => { audio.onloadedmetadata = ok; audio.onerror = () => no(new Error("load")); setTimeout(() => no(new Error("timeout")), 25000); audio.load(); });
-      audio.currentTime = manual ? song.pos || 0 : song.start || 0; await audio.play();
+      if (S.token !== my) return false;
+      const at = manual ? song.pos || 0 : song.start || 0;
+      if (at > 0.05) await new Promise((ok) => { const done = () => { audio.removeEventListener("seeked", done); ok(); }; audio.addEventListener("seeked", done); audio.currentTime = at; setTimeout(done, 4000); }); // jump while paused and silent
+      if (S.token !== my) return false;
+      muteNow(); await audio.play(); tPlay = performance.now();
     } catch {
       if (S.token !== my) return false;
       if (song.yt) return playYT(i, ms, my, song, card, manual);
@@ -256,9 +276,10 @@
     }
     let t0 = performance.now();
     while (S.token === my && !audio.ended && (manual || performance.now() - t0 < ms)) {
-      if (S.paused) { const p0 = performance.now(); audio.pause(); while (S.paused && S.token === my) await sleep(100); if (S.token !== my) return false; try { await audio.play(); } catch {} t0 += performance.now() - p0; }
-      if (manual) setProg(card, audio.duration ? audio.currentTime / audio.duration : 0); // plays to the end of the preview
-      else { setProg(card, Math.min(1, (performance.now() - t0) / ms)); setAuVol(auVol() * Math.min(1, (ms - (performance.now() - t0)) / 400)); } // fade out
+      if (S.paused) { const p0 = performance.now(); setAuVol(0); await sleep(40); audio.pause(); while (S.paused && S.token === my) await sleep(100); if (S.token !== my) return false; muteNow(); try { await audio.play(); } catch {} tPlay = performance.now(); faded = false; t0 += performance.now() - p0; }
+      const fin = Math.max(0, Math.min(1, (performance.now() - tPlay - FADE_DELAY_MS) / FADE_IN_MS)); // fade in
+      if (manual) { setProg(card, audio.duration ? audio.currentTime / audio.duration : 0); if (!faded) { setAuVol(auVol() * fin); faded = fin >= 1; } } // plays to the end of the preview
+      else { setProg(card, Math.min(1, (performance.now() - t0) / ms)); setAuVol(auVol() * fin * Math.min(1, (ms - (performance.now() - t0)) / 400)); } // fade out
       await nextFrame();
     }
     if (S.token !== my) return false;
