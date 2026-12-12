@@ -127,7 +127,9 @@
     } catch {}
   }
   function stopAudio() { savePos(); S.token++; audio.pause(); stopYT(); S.playing = -1; document.querySelectorAll(".card").forEach((c) => { c.classList.remove("active"); setProg(c, 0); const p = c.querySelector(".play"); if (p) p.textContent = "▶"; }); }
-  function setProg(card, f) { card.querySelector(".bar-prog").style.width = (f * 100) + "%"; }
+  function setProg(card, f) { const b = card && card.querySelector(".bar-prog"); if (b) b.style.transform = `scaleX(${f})`; }
+  // wait for the next screen refresh (smooth progress bars), but never longer than 100 ms so clips still end on time in a background tab
+  const nextFrame = () => new Promise((r) => { const t = setTimeout(r, 100); requestAnimationFrame(() => { clearTimeout(t); r(); }); });
 
   // ---------- YouTube fallback player (one shared, visible player) ----------
   let ytP = null, ytApi = null, ytState = -1, ytErr = false;
@@ -257,7 +259,7 @@
       if (S.paused) { const p0 = performance.now(); audio.pause(); while (S.paused && S.token === my) await sleep(100); if (S.token !== my) return false; try { await audio.play(); } catch {} t0 += performance.now() - p0; }
       if (manual) setProg(card, audio.duration ? audio.currentTime / audio.duration : 0); // plays to the end of the preview
       else { setProg(card, Math.min(1, (performance.now() - t0) / ms)); setAuVol(auVol() * Math.min(1, (ms - (performance.now() - t0)) / 400)); } // fade out
-      await sleep(60);
+      await nextFrame();
     }
     if (S.token !== my) return false;
     audio.pause(); song.pos = 0; reset(); S.playing = -1; return true;
@@ -285,7 +287,15 @@
   // ---------- views ----------
   const fmt = (n) => (n == null ? "n/a" : n.toLocaleString("en-US"));
   const short = (n) => (n == null ? "n/a" : new Intl.NumberFormat("en", { notation: "compact", maximumFractionDigits: 1 }).format(n));
-  function show(view) { for (const v of ["title", "menu", "stats", "game", "ult"]) $("#" + v).hidden = view !== v; $("#bar").hidden = view !== "game"; scrollTo(0, 0); }
+  const VT = !!document.startViewTransition && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (VT) document.documentElement.classList.add("vt");
+  let shown = null;
+  function show(view) { // switch screens; a short crossfade where the browser supports it
+    const swap = () => { for (const v of ["title", "menu", "stats", "game", "ult"]) $("#" + v).hidden = view !== v; $("#bar").hidden = view !== "game"; scrollTo(0, 0); };
+    const from = shown; shown = view;
+    if (!VT || S.calm || from === view || !from) return swap();
+    try { document.startViewTransition(swap).updateCallbackDone.then(refit, refit); } catch { swap(); }
+  }
   const grade = (sc) => (sc >= 95 ? "S" : sc >= 85 ? "A" : sc >= 70 ? "B" : sc >= 50 ? "C" : "D");
 
   async function fetchYears() {
@@ -439,11 +449,11 @@
     let done = 0;
     await Promise.all(S.songs.map(async (s, i) => {
       const hit = await lookup(s); if (S.year !== year) return;
-      s.checked = true; ++done;
+      const was = s.art; s.checked = true; ++done;
       if (hit) { s.preview = hit.preview; s.art = s.cover || hit.art; s.yt = hit.yt || s.yt; if (s.yt && !s.preview && !s.start) s.start = 12; }
       if (S.phase !== "loading") return; // already moved on: leave the cards alone
       $("#hint").textContent = `Loading songs… ${done}/${S.songs.length}`;
-      const card = document.querySelector(`.card[data-i="${i}"]`); if (card) card.outerHTML = cardHTML(s, i);
+      const card = document.querySelector(`.card[data-i="${i}"]`); if (card && (s.art !== was || (!s.preview && !s.yt))) card.outerHTML = cardHTML(s, i);
     }));
     refit();
     if (S.year !== year) return;
@@ -458,6 +468,7 @@
 
   const clearCurrent = () => document.querySelectorAll(".card.current").forEach((c) => c.classList.remove("current"));
   const pre = new Audio(); pre.preload = "auto"; pre.muted = true;
+  const predecode = (k) => { const n = S.songs[k]; if (n && n.art) { const im = new Image(); im.referrerPolicy = "no-referrer"; im.src = n.art; im.decode && im.decode().catch(() => {}); } }; // next cover is ready before its card appears
   const prefetch = (k) => { const n = S.songs[k]; if (n && n.preview) { try { pre.src = n.preview; pre.load(); } catch {} } };
   let lastSkip = 0;
   function skipClip() { // click / space / right arrow while a clip plays: go to the next song
@@ -474,12 +485,13 @@
     $("#grid").classList.add("listening"); setBar({ skip: true });
     for (let i = 0; i < S.songs.length; i++) {
       if (solo) { // one card at a time: the old one goes, a beat of empty space, the next fades in
-        clearCurrent(); await sleep(350);
+        const old = document.querySelector(".card.current"); if (old && !S.calm) { old.classList.add("leaving"); await sleep(200); }
+        clearCurrent(); document.querySelectorAll(".card.leaving").forEach((c) => c.classList.remove("leaving")); await sleep(S.calm ? 0 : 60);
         if (S.year !== year || S.phase !== "listen") return;
         document.querySelector(`.card[data-i="${i}"]`).classList.add("current"); fit();
       }
       $("#hint").textContent = `Listening ${i + 1} / ${S.songs.length} · click anywhere to skip` + (S.songs[i].preview ? "" : S.songs[i].yt ? " · via YouTube" : "");
-      prefetch(i + 1);
+      prefetch(i + 1); predecode(i + 1);
       const playing = play(i, S.clipMs, false); preloadYT(S.songs[i + 1]); if (S.songs[i + 1]) measureLoudness(S.songs[i + 1]);
       const ok = await playing;
       if (S.year !== year || S.phase !== "listen") return;
@@ -669,9 +681,6 @@
     const l = finalOrder();
     return [`My BakaBeats Ultimate Last One ♛${ED() ? " (endings)" : ""}`, ...l.slice(0, 5).map(({ s }, k) => `${k === 0 ? "♛" : "#" + (k + 1)} ${s.title} – ${s.artist} (${s.anime}, ${L(s.year)})`), `Play: ${siteUrl()}`].join("\n");
   }
-  async function copyResults(btn) {
-    try { await navigator.clipboard.writeText(resultsText()); btn.textContent = "Copied!"; } catch { toast("Could not copy. Your browser blocked it."); }
-  }
   const loadImg = (src) => new Promise((ok) => { if (!src) return ok(null); const i = new Image(); i.crossOrigin = "anonymous"; i.referrerPolicy = "no-referrer";
     i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src + (src.includes("?") ? "&" : "?") + "share=1"; }); // separate URL: a copy cached without CORS would block the canvas
   async function resultsImage() {
@@ -740,7 +749,7 @@
   $("#ult").addEventListener("submit", (e) => { const f = e.target.closest("[data-u-form=name]"); if (f) { e.preventDefault(); saveEndName(f); } });
   $("#ult").addEventListener("click", (e) => {
     const u = e.target.closest("[data-u]");
-    if (u) { const a = u.dataset.u; if (a === "recap") return renderRecap(); if (a === "start") return ultStart(false); if (a === "restart") return ultStart(true); if (a === "done") return renderDone(); if (a === "menu") return renderTitle(); if (a === "results") return renderResults(); if (a === "matches") return renderMatches(); if (a === "share") return shareResults(u); if (a === "download") return shareResults(u, true); if (a === "copy") return copyResults(u); }
+    if (u) { const a = u.dataset.u; if (a === "recap") return renderRecap(); if (a === "start") return ultStart(false); if (a === "restart") return ultStart(true); if (a === "done") return renderDone(); if (a === "menu") return renderTitle(); if (a === "results") return renderResults(); if (a === "matches") return renderMatches(); if (a === "share") return shareResults(u); }
     const card = e.target.closest(".card"); if (!card) return; const i = +card.dataset.i;
     if (e.target.closest(".play")) { if (S.playing === i) return stopAudio(); return void play(i, FULL_MS, true); }
     if (S.phase === "duel" && e.target.closest(".savebtn")) return ultChoose(i); // only the Save button keeps a song, so a stray click can't pick one
@@ -974,15 +983,22 @@
     const size = () => { dpr = Math.min(devicePixelRatio || 1, 2); W = cv.width = innerWidth * dpr; H = cv.height = innerHeight * dpr; };
     size(); addEventListener("resize", size);
     for (let i = 0; i < 70; i++) pts.push({ x: Math.random(), y: Math.random(), r: Math.random() * 1.6 + .4, v: Math.random() * .00025 + .00008, ph: Math.random() * 6.28, dx: (Math.random() - .5) * .0001 });
+    const spr = document.createElement("canvas"), R0 = 32; spr.width = spr.height = R0 * 2; // one soft dot, drawn once
+    { const g = spr.getContext("2d"), gr = g.createRadialGradient(R0, R0, 0, R0, R0, R0);
+      gr.addColorStop(0, "rgba(235,247,255,1)"); gr.addColorStop(.1, "rgba(190,228,255,.95)"); gr.addColorStop(.25, "rgba(124,200,255,.4)"); gr.addColorStop(.5, "rgba(124,200,255,.1)"); gr.addColorStop(1, "rgba(124,200,255,0)");
+      g.fillStyle = gr; g.fillRect(0, 0, R0 * 2, R0 * 2); }
+    let last = 0;
     const frame = (t) => {
       requestAnimationFrame(frame);
-      if (S.calm || document.hidden) return;
+      if (S.calm || document.hidden || t - last < 33) return; // 30 fps is plenty for slow sparkles
+      const dt = last ? Math.min(3, (t - last) / 16.7) : 1; last = t;
       cx.clearRect(0, 0, W, H);
       for (const p of pts) {
-        p.y -= p.v; p.x += p.dx; if (p.y < -.02) { p.y = 1.02; p.x = Math.random(); }
-        const a = .25 + .55 * (0.5 + 0.5 * Math.sin(t / 900 + p.ph));
-        cx.beginPath(); cx.arc(p.x * W, p.y * H, p.r * dpr, 0, 6.283); cx.fillStyle = `rgba(190,228,255,${a})`; cx.shadowBlur = 8 * dpr; cx.shadowColor = "#7cc8ff"; cx.fill();
+        p.y -= p.v * dt; p.x += p.dx * dt; if (p.y < -.02) { p.y = 1.02; p.x = Math.random(); }
+        cx.globalAlpha = .25 + .55 * (0.5 + 0.5 * Math.sin(t / 900 + p.ph));
+        const s = (p.r * 2 + 16) * dpr; cx.drawImage(spr, p.x * W - s / 2, p.y * H - s / 2, s, s);
       }
+      cx.globalAlpha = 1;
     };
     requestAnimationFrame(frame);
   })();

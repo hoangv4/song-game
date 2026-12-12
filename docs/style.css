@@ -464,3 +464,39 @@ button.yb { cursor: pointer; } button.yb:hover { background: rgba(124, 200, 255,
 .name-form { display: flex; gap: 10px; justify-content: center; margin-bottom: 10px; }
 .name-form input { flex: 0 1 280px; padding: 9px 14px; border-radius: 999px; border: 1px solid var(--line-strong); background: rgba(4, 12, 22, .7); color: var(--fg); font: inherit; font-size: 15px; }
 .name-form input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* ---------- performance: the same look, much cheaper to draw ----------
+   Frosted glass over a moving background had to be re-blurred on every frame. Slightly more solid panels look the same
+   and let the browser keep everything on the GPU. */
+.btn, .mm, .stat, .year-btn, .play, .meta, .panel, .mode-switch, .modal { -webkit-backdrop-filter: none; backdrop-filter: none; }
+.btn { background: rgba(10, 26, 46, .86); }
+.mm { background: rgba(13, 30, 52, .9); }
+.mm.primary { background: linear-gradient(120deg, rgba(124, 200, 255, .26), rgba(30, 80, 140, .45)), #0c1f38; }
+.mm:hover, .mm.sel { background: rgba(22, 50, 84, .95); }
+.stat, .year-btn, .meta, .panel, .mode-switch { background-color: rgba(13, 30, 52, .9); }
+.play { background: rgba(3, 14, 26, .86); }
+.modal { background: rgba(2, 8, 16, .8); }
+/* soft light blobs: the gradient itself is soft, so no live blur or blending is needed */
+.aurora { filter: none; mix-blend-mode: normal; will-change: transform; }
+.a1 { background: radial-gradient(circle, rgba(63, 156, 255, .9), rgba(63, 156, 255, .25) 35%, transparent 70%); }
+.a2 { background: radial-gradient(circle, rgba(127, 224, 255, .9), rgba(127, 224, 255, .25) 35%, transparent 70%); }
+.a3 { background: radial-gradient(circle, rgba(90, 108, 255, .9), rgba(90, 108, 255, .25) 35%, transparent 70%); }
+/* progress bar and equaliser move with transforms (no layout work per frame) */
+.bar-prog { width: 100%; transform: scaleX(0); transform-origin: left center; will-change: transform; }
+.eq i { height: 16px; transform-origin: center bottom; animation-name: eqS; will-change: transform; }
+@keyframes eqS { 0%, 100% { transform: scaleY(.25); } 50% { transform: scaleY(1); } }
+/* the playing card keeps a steady glow instead of repainting a pulsing shadow every frame */
+.card.current.active .art { animation: none; box-shadow: 0 0 0 2px rgba(124, 200, 255, .35), 0 0 48px rgba(124, 200, 255, .5); }
+/* listening one at a time: the old card fades out while the next one is ready to fade in */
+.grid.solo:not(.ranking):not(.reveal-mode) .card.current { animation-duration: .45s; }
+.grid.solo:not(.ranking):not(.reveal-mode) .card.current.leaving { animation: cardOut .2s ease-in both; pointer-events: none; }
+@keyframes cardOut { to { opacity: 0; transform: translateY(-8px) scale(.98); } }
+
+/* ---------- screen changes: a short crossfade (browsers with view transitions) ---------- */
+.backdrop { view-transition-name: backdrop; }
+::view-transition-group(backdrop) { animation: none; }
+::view-transition-old(root) { animation: vtOut .16s ease-in both; }
+::view-transition-new(root) { animation: vtIn .3s cubic-bezier(.2, .8, .2, 1) both; }
+@keyframes vtOut { to { opacity: 0; } }
+@keyframes vtIn { from { opacity: 0; transform: translateY(10px); } }
+html.vt .screen { animation: none; } /* the crossfade replaces the slide-in */
