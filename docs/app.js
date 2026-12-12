@@ -586,7 +586,8 @@
     stopAudio(); S.paused = false; closeModal(true); S.year = year; S.order = [];
     S.songs = p.ids.map((id) => byId[id]); S.songs.forEach((x) => { if (x.cover) x.art = x.cover; });
     show("game"); $("#year").textContent = L(year); $("#start").hidden = true; setBar({});
-    $("#grid").className = "grid"; $("#grid").style.width = ""; $("#grid").innerHTML = S.songs.map(cardHTML).join(""); $("#hint").textContent = "Loading results…";
+    // results layout from the start (cards stay invisible until they flip in), sized right away, so nothing shows at the wrong size while the votes load
+    $("#grid").className = "grid reveal-mode votes"; $("#grid").innerHTML = S.songs.map(cardHTML).join(""); $("#hint").textContent = "Loading results…"; refit();
     let res = { counts: {}, total: 0 };
     try { const r = await fetch("/api/votes?year=" + year); if (r.ok) res = await r.json(); } catch {}
     if (S.year !== year) return;
