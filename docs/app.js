@@ -24,7 +24,12 @@
   const RENAMED = { "11010-ichiban-no-takaramono-yui-final-ver-girls-dead-monster-feat-lisa": "11010-ichiban-no-takaramono-girls-dead-monster-karuta" };
   function loadPicks() { const p = store.get(KK("aos-picks"), {}); let ch = false;
     for (const v of Object.values(p)) { if (v && RENAMED[v.id]) { v.id = RENAMED[v.id]; ch = true; } if (v && v.ids) v.ids = v.ids.map((i) => RENAMED[i] || i); }
-    if (ch) store.set(KK("aos-picks"), p); return p; }
+    if (ch) store.set(KK("aos-picks"), p);
+    // the online vote was saved under the old name: send it again under the new one (a new vote replaces your old one for that year), once
+    const NEW = new Set(Object.values(RENAMED)), done = store.get(KK("aos-revoted"), {}), voter = VID();
+    for (const [y, v] of Object.entries(p)) if (v && NEW.has(v.id) && !done[y + "|" + v.id]) setTimeout(() => fetch("/api/vote", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ year: +y, id: v.id, ids: v.ids || [], voter, name: S.name }) })
+      .then((r) => { if (r.ok) { const d = store.get(KK("aos-revoted"), {}); d[y + "|" + v.id] = 1; store.set(KK("aos-revoted"), d); } }).catch(() => {}), 0);
+    return p; }
   S.picks = loadPicks();
   // settings: clipMs = how long each opening plays on the first listen; countdown = 3-2-1 before it starts; calm = fewer animations
   const plainAudio = new Audio();
