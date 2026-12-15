@@ -505,3 +505,5 @@ html.vt .screen { animation: none; } /* the crossfade replaces the slide-in */
 .duel { align-items: stretch; }
 .duel .vs { align-self: center; }
 .duel .side .card { flex: 1; }
+.card.measuring { animation: none !important; transition: none !important; }
+.grid.solo:not(.ranking):not(.reveal-mode) .card.current .meta { min-height: var(--solo-meta, 0px); }

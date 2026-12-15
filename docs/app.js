@@ -302,14 +302,26 @@
     if (!solo && getComputedStyle(g).gridTemplateColumns.split(" ").length < 3) { g.style.width = ""; return; } // phones: scroll instead of tiny cards
     const set = solo ? (w) => g.style.setProperty("--solo-w", w + "px") : (w) => (g.style.width = w + "px");
     // binary search for the widest size whose height still fits (text re-wraps as width changes, so measure, don't guess)
-    let lo = solo ? 180 : 360, hi = solo ? Math.min(innerWidth * 0.94, 900) : g.parentElement.clientWidth;
-    set(hi); if (el.offsetHeight <= avail) return;
-    for (let k = 0; k < 9 && hi - lo > 4; k++) { const m = (lo + hi) / 2; set(m); if (el.offsetHeight <= avail) lo = m; else hi = m; }
-    set(lo);
+    const best = (el) => {
+      let lo = solo ? 180 : 360, hi = solo ? Math.min(innerWidth * 0.94, 900) : g.parentElement.clientWidth;
+      set(hi); if (el.offsetHeight <= avail) return hi;
+      for (let k = 0; k < 9 && hi - lo > 4; k++) { const m = (lo + hi) / 2; set(m); if (el.offsetHeight <= avail) lo = m; else hi = m; }
+      return lo;
+    };
+    if (!solo) { set(best(el)); return; }
+    // listening card: one size for the whole year, set by the card with the longest names, so the card never grows or shrinks between songs
+    const key = S.year + ":" + innerWidth + "x" + innerHeight;
+    if (fit.solo && fit.solo.key === key) { set(fit.solo.w); g.style.setProperty("--solo-meta", fit.solo.h + "px"); return; }
+    g.style.removeProperty("--solo-meta");
+    const each = (f) => { for (const c of g.querySelectorAll(".card")) { const was = c.classList.contains("current"); if (!was) c.classList.add("current", "measuring"); f(c); if (!was) c.classList.remove("current", "measuring"); } };
+    let w = Infinity, h = 0;
+    each((c) => (w = Math.min(w, best(c))));
+    set(w); each((c) => (h = Math.max(h, c.querySelector(".meta").offsetHeight))); // and the same height: every name box as tall as the tallest one
+    fit.solo = { key, w, h }; g.style.setProperty("--solo-meta", h + "px");
   }
   const refit = () => { fit(); requestAnimationFrame(fit); };
   addEventListener("resize", () => requestAnimationFrame(fit)); // once per frame while the window is being resized
-  if (document.fonts) document.fonts.addEventListener("loadingdone", () => requestAnimationFrame(fit)); // text gets a little wider once the web fonts arrive
+  if (document.fonts) document.fonts.addEventListener("loadingdone", () => { fit.solo = null; requestAnimationFrame(fit); }); // text gets a little wider once the web fonts arrive
 
   // ---------- views ----------
   const fmt = (n) => (n == null ? "n/a" : n.toLocaleString("en-US"));
