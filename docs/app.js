@@ -671,7 +671,8 @@
       <div class="champ">${cardHTML(s, 0)}</div>
       <h3 class="ult-title small">Global ultimate rankings</h3><p class="ult-sub" id="ultTotal">Loading…</p><ol class="ult-rank" id="ultRank"></ol>
       <div class="ult-actions"><button class="btn primary" data-u="results">Your results &amp; share →</button><button class="btn ghost" data-u="matches">Who you match with</button><button class="btn ghost" data-u="restart">Play again</button><button class="btn ghost" data-u="menu">Main menu</button></div>`);
-    S.songs = [s]; lookup(s).then((hit) => { if (hit) { s.preview = hit.preview; s.yt = hit.yt || s.yt; if (s.yt && !s.preview && !s.start) s.start = 12; } });
+    S.songs = [s]; lookup(s).then((hit) => { if (hit) { s.preview = hit.preview; s.yt = hit.yt || s.yt; if (s.yt && !s.preview && !s.start) s.start = 12; }
+      if (S.phase === "champ" && S.playing < 0 && (s.preview || s.yt)) play(0, FULL_MS, true); }); // your champion plays straight away
     if (!S.calm) confetti(120);
     let res = { counts: {}, total: 0, runs: 0 };
     try { const r = await fetch("/api/ultimate", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: s.id, year: s.year, voter: VID(), name: S.name }) }); if (r.ok) res = await r.json(); } catch {}
@@ -693,8 +694,8 @@
   function renderResults() {
     const list = finalOrder(); if (!list.length) return renderDone();
     S.phase = "results";
-    const podium = list.slice(0, 4).map(({ s }, k) => `<div class="pod ${medal(k)}${k === 0 ? " first" : ""}"><div class="pplace">${k === 0 ? "♛ " : ""}${placeName(k)}</div><div class="part"><img src="${esc(s.cover || s.mal || "")}" alt="" referrerpolicy="no-referrer"></div><b>${esc(s.title)}</b><span>${esc(s.artist)}</span><small>${esc(s.anime)} · ${L(s.year)}</small></div>`).join("");
-    const rest = list.slice(4, 10).map(({ s, round }, k) => `<li><b>#${k + 5}</b><img src="${esc(s.cover || s.mal || "")}" alt="" referrerpolicy="no-referrer"><span><em>${esc(s.title)}</em><small>${esc(s.artist)} · ${esc(s.anime)} · ${L(s.year)}</small></span><i>out in round ${round}</i></li>`).join("");
+    const podium = list.slice(0, 3).map(({ s }, k) => `<div class="pod ${medal(k)}${k === 0 ? " first" : ""}"><div class="pplace">${k === 0 ? "♛ " : ""}${placeName(k)}</div><div class="part"><img src="${esc(s.cover || s.mal || "")}" alt="" referrerpolicy="no-referrer"></div><b>${esc(s.title)}</b><span>${esc(s.artist)}</span><small>${esc(s.anime)} · ${L(s.year)}</small></div>`).join("");
+    const rest = list.slice(3, 10).map(({ s, round }, k) => `<li><b>#${k + 4}</b><img src="${esc(s.cover || s.mal || "")}" alt="" referrerpolicy="no-referrer"><span><em>${esc(s.title)}</em><small>${esc(s.artist)} · ${esc(s.anime)} · ${L(s.year)}</small></span><i>out in round ${round}</i></li>`).join("");
     ultScreen(`<div class="ult-head"><h2 class="ult-title">Your results</h2><p class="ult-sub">Ultimate Last One · ${list.length} songs</p></div>
       <div class="podium">${podium}</div>
       ${rest ? `<h3 class="ult-title small">Also made it far</h3><ol class="ult-rank">${rest}</ol>` : ""}
