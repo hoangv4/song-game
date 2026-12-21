@@ -998,7 +998,7 @@
     S.kind = b.dataset.kind; store.set("aos-kind", S.kind); S.picks = loadPicks(); renderTitle(); });
   $("#statsBody").addEventListener("click", (e) => { const b = e.target.closest("[data-sy]"); if (b) (SAVE() ? showPicked : showSaved)(+b.dataset.sy); });
   $("#mainMenu").addEventListener("click", (e) => { const b = e.target.closest("[data-act]"); if (b) mmAct[b.dataset.act](); });
-  $("#mainMenu").addEventListener("mouseover", (e) => { const b = e.target.closest(".mm"); if (b) selectMM([...b.parentElement.children].indexOf(b)); });
+  $("#mainMenu").addEventListener("mouseover", (e) => { const b = e.target.closest(".mm"); if (b) selectMM(mmList().indexOf(b)); }); // count only the buttons that are showing, so the hovered one is the one lit
   $("#modalX").addEventListener("click", () => closeModal());
   $("#modal").addEventListener("click", (e) => { if (e.target.id === "modal") closeModal(); });
   $("#modalBody").addEventListener("click", (e) => {
