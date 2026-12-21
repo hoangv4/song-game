@@ -633,10 +633,47 @@
   function renderRecap() {
     S.phase = "recap";
     const tiles = ULT_YEARS().map((y) => { const s = pickedSong(y); if (!s) return "";
-      return `<div class="recap-tile"><div class="ry">${L(y)}</div><div class="rart"><img src="${esc(s.cover || s.mal || "")}" alt="" referrerpolicy="no-referrer" loading="lazy"></div><b>${esc(s.title)}</b><span>${esc(s.artist)}</span><small>${esc(s.anime)}</small></div>`; }).join("");
+      return `<div class="recap-tile listenable" data-listen="${esc(s.id)}" role="button" tabindex="0" title="Listen to this song"><div class="ry">${L(y)}</div><div class="rart"><img src="${esc(s.cover || s.mal || "")}" alt="" referrerpolicy="no-referrer" loading="lazy"></div><b>${esc(s.title)}</b><span>${esc(s.artist)}</span><small>${esc(s.anime)}</small></div>`; }).join("");
     ultScreen(`<header class="screen-head"><button class="btn ghost" data-u="done">← Back</button><h2 class="screen-title">Your saved songs</h2><span class="screen-sub">${ULT_YEARS().length} years</span></header>
+      <p class="listen-hint">Tap a song to listen to it on Spotify, Apple Music or YouTube.</p>
       <div class="recap-grid">${tiles}</div>
       <div class="ult-actions"><button class="btn primary" data-u="start">Ultimate Last One ♛</button><button class="btn ghost" data-u="menu">Return to menu</button></div>`);
+  }
+  // ---------- "Listen" pop-up: links to the song on Spotify (when we know the track), Apple Music and YouTube ----------
+  const SEARCH = { sp: (t) => "https://open.spotify.com/search/" + encodeURIComponent(t), am: (t) => "https://music.apple.com/us/search?term=" + encodeURIComponent(t), yt: (t) => "https://www.youtube.com/results?search_query=" + encodeURIComponent(t) };
+  function listenLinks(s) {
+    const term = `${s.title} ${s.artist}`, spId = (window.SONG_LINKS || {})[s.id];
+    const pin = s.itunes && (String(s.itunes).match(/[?&]i=(\d+)/)?.[1] || String(s.itunes).match(/(\d{6,})(?!.*\d{6,})/)?.[1]);
+    const ytId = s.yt || s.ytv;
+    const link = (cls, href, label, extra = "") => `<a class="btn listen-btn ${cls}" href="${esc(href)}" target="_blank" rel="noopener"${extra}><i aria-hidden="true"></i>${label}</a>`;
+    openModal(`<div class="listen-head"><img src="${esc(s.cover || s.mal || "")}" alt="" referrerpolicy="no-referrer"><div><h2 id="modalTitle">${esc(s.title)}</h2><p class="sub">${esc(s.artist)} · ${esc(s.anime)} · ${L(s.year)}</p></div></div>
+      <div class="stack listen-links">
+        ${spId ? link("sp", "https://open.spotify.com/track/" + spId, "Spotify") : ""}
+        ${link("am", pin ? "https://music.apple.com/us/song/" + pin : SEARCH.am(term), "Apple Music", pin ? "" : ' data-am-search="1"')}
+        ${link("yt", ytId ? "https://www.youtube.com/watch?v=" + ytId : SEARCH.yt(term), "YouTube")}
+      </div>${spId ? "" : `<p class="listen-note">Not on Spotify.</p>`}`);
+    if (!pin) appleLink(s).then((url) => { const a = document.querySelector("#modalBody [data-am-search]"); if (url && a) { a.href = url; a.removeAttribute("data-am-search"); } });
+  }
+  // find the exact Apple Music track: the one whose 30-second clip the game plays, else a close title + artist match
+  const amCache = {};
+  async function appleLink(s) {
+    if (s.id in amCache) return amCache[s.id];
+    const tr = ((window.GAME_DATA || {}).tracks || {})[s.id] || {};
+    const clip = String(s.preview || tr.preview || "").split("/").pop();
+    const n = (x) => String(x || "").toLowerCase().normalize("NFKC").replace(/[^\p{L}\p{N}]/gu, "");
+    let found = null;
+    for (const cc of ["US", "JP"]) {
+      for (const term of [`${s.artist} ${s.title}`, s.q].filter(Boolean)) {
+        try {
+          const j = await (await fetch("https://itunes.apple.com/search?" + new URLSearchParams({ term, media: "music", entity: "song", country: cc, limit: "15" }), { signal: AbortSignal.timeout(8000) })).json();
+          const R = j.results || [];
+          const hit = (clip && R.find((r) => String(r.previewUrl || "").endsWith(clip))) || R.find((r) => n(r.trackName).includes(n(s.title)) && (n(r.artistName).includes(n(s.artist).slice(0, 5)) || n(s.artist).includes(n(r.artistName).slice(0, 5))));
+          if (hit) { found = hit.trackViewUrl.replace(/[?&]uo=\d+/, ""); break; }
+        } catch {}
+      }
+      if (found) break;
+    }
+    return (amCache[s.id] = found);
   }
   // U: { round, cur: song ids still to play this round, next: winners so far, champ }
   function ultNew() { const U = { round: 1, cur: shuffle(ULT_YEARS().map((y) => pickedSong(y)).filter(Boolean).map((s) => s.id)), next: [], champ: null, out: [] }; store.set(KK("aos-ult"), U); return U; }
@@ -706,9 +743,10 @@
   function renderResults() {
     const list = finalOrder(); if (!list.length) return renderDone();
     S.phase = "results";
-    const podium = list.slice(0, 3).map(({ s }, k) => `<div class="pod ${medal(k)}${k === 0 ? " first" : ""}"><div class="pplace">${k === 0 ? "♛ " : ""}${placeName(k)}</div><div class="part"><img src="${esc(s.cover || s.mal || "")}" alt="" referrerpolicy="no-referrer"></div><b>${esc(s.title)}</b><span>${esc(s.artist)}</span><small>${esc(s.anime)} · ${L(s.year)}</small></div>`).join("");
-    const rest = list.slice(3, 10).map(({ s, round }, k) => `<li><b>#${k + 4}</b><img src="${esc(s.cover || s.mal || "")}" alt="" referrerpolicy="no-referrer"><span><em>${esc(s.title)}</em><small>${esc(s.artist)} · ${esc(s.anime)} · ${L(s.year)}</small></span><i>out in round ${round}</i></li>`).join("");
+    const podium = list.slice(0, 3).map(({ s }, k) => `<div class="pod ${medal(k)}${k === 0 ? " first" : ""} listenable" data-listen="${esc(s.id)}" role="button" tabindex="0" title="Listen to this song"><div class="pplace">${k === 0 ? "♛ " : ""}${placeName(k)}</div><div class="part"><img src="${esc(s.cover || s.mal || "")}" alt="" referrerpolicy="no-referrer"></div><b>${esc(s.title)}</b><span>${esc(s.artist)}</span><small>${esc(s.anime)} · ${L(s.year)}</small></div>`).join("");
+    const rest = list.slice(3, 10).map(({ s, round }, k) => `<li class="listenable" data-listen="${esc(s.id)}" role="button" tabindex="0" title="Listen to this song"><b>#${k + 4}</b><img src="${esc(s.cover || s.mal || "")}" alt="" referrerpolicy="no-referrer"><span><em>${esc(s.title)}</em><small>${esc(s.artist)} · ${esc(s.anime)} · ${L(s.year)}</small></span><i>out in round ${round}</i></li>`).join("");
     ultScreen(`<div class="ult-head"><h2 class="ult-title">Your results</h2><p class="ult-sub">Ultimate Last One · ${list.length} songs</p></div>
+      <p class="listen-hint">Tap a song to listen to it on Spotify, Apple Music or YouTube.</p>
       <div class="podium">${podium}</div>
       ${rest ? `<h3 class="ult-title small">Also made it far</h3><ol class="ult-rank">${rest}</ol>` : ""}
       <div class="share-box name-box"><p>Your name</p><small>Optional. Shown to other players on "Who you match with" instead of "Anonymous player".</small>
@@ -787,9 +825,11 @@
     catch { btn.textContent = "Save name"; toast("Could not save your name right now."); }
     btn.disabled = false; setTimeout(() => { if (btn.isConnected) btn.textContent = "Save name"; }, 2200);
   }
+  $("#ult").addEventListener("keydown", (e) => { const ls = (e.key === "Enter" || e.key === " ") && e.target.closest("[data-listen]"); if (ls) { e.preventDefault(); ls.click(); } });
   $("#ult").addEventListener("submit", (e) => { const f = e.target.closest("[data-u-form=name]"); if (f) { e.preventDefault(); saveEndName(f); } });
   $("#ult").addEventListener("click", (e) => {
     const u = e.target.closest("[data-u]");
+    const ls = !u && e.target.closest("[data-listen]"); if (ls) { const s = songById(ls.dataset.listen); if (s) listenLinks(s); return; }
     if (u) { const a = u.dataset.u; if (a === "recap") return renderRecap(); if (a === "start") return ultStart(false); if (a === "restart") return ultStart(true); if (a === "done") return renderDone(); if (a === "menu") return renderTitle(); if (a === "results") return renderResults(); if (a === "matches") return renderMatches(); if (a === "share") return shareResults(u); }
     const card = e.target.closest(".card"); if (!card) return; const i = +card.dataset.i;
     if (e.target.closest(".play")) { if (S.playing === i) return stopAudio(); return void play(i, FULL_MS, true); }
