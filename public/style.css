@@ -241,7 +241,7 @@ body.calm .logo-main { animation: none; background-position: 40% 0; }
 .modal .stack .mm span { font-size: 24px; }
 .steps { list-style: none; margin: 0 0 14px; padding: 0; display: flex; flex-direction: column; gap: 12px; }
 .steps li { display: flex; gap: 14px; align-items: flex-start; line-height: 1.45; color: #d6e6f7; font-size: 15px; }
-.steps li b { flex: none; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: rgba(124, 200, 255, .15); border: 1px solid var(--line-strong); color: var(--accent2); font-family: var(--display); font-size: 18px; font-weight: 400; }
+.steps li > b { flex: none; width: 32px; height: 32px; border-radius: 50%; display: grid; place-items: center; background: rgba(124, 200, 255, .15); border: 1px solid var(--line-strong); color: var(--accent2); font-family: var(--display); font-size: 18px; font-weight: 400; }
 .grades { display: flex; gap: 8px; flex-wrap: wrap; margin: 4px 0 0; }
 .grades .grade { position: static; font-size: 15px; }
 .keys { color: var(--dim); font-size: 13px; margin: 14px 0 0; }
@@ -523,3 +523,92 @@ html.vt .screen { animation: none; } /* the crossfade replaces the slide-in */
 .listen-btn:hover, .listen-btn:focus-visible { transform: translateY(-3px) scale(1.06); box-shadow: 0 12px 28px rgba(0, 0, 0, .45); outline: none; }
 .listen-btn:active { transform: scale(.96); }
 .listen-note { margin: 12px 0 0; color: var(--dim); font-size: 13px; text-align: center; }
+
+/* ---------- Spacing: Material layout rules (spacing only; colours and look unchanged) ----------
+   Everything sits on an 8px grid (4px for small text gaps). Page margins and the gaps between cards
+   (gutters) are 16px on phones and 24px from 600px wide, with 32px page margins there.
+   Dialogs get 24px padding, cards 16px, buttons are at least 48px tall to tap. */
+:root { --m: 16px; --gut: 16px; }
+@media (min-width: 600px) { :root { --m: 32px; --gut: 24px; } }
+body { padding: 16px max(var(--m), env(safe-area-inset-left)) 88px; }
+
+/* main menu */
+.title-screen { gap: 32px; }
+.kicker { gap: 16px; margin: 0 0 8px; }
+.lede { margin: 24px auto 0; }
+.main-menu { gap: 16px; }
+.mm { gap: 16px; padding: 16px 24px; min-height: 48px; }
+.mm span { gap: 4px; }
+.title-stats { gap: 16px; }
+.stat { padding: 8px 16px; }
+.mode-wrap { gap: 8px; margin-bottom: -16px; }
+
+/* screen headers */
+.screen-head { gap: 16px; margin: 8px auto 24px; }
+.btn { padding: 8px 16px; }
+.btn.primary { padding: 8px 24px; }
+.btn.small { padding: 4px 12px; }
+
+/* choose a year */
+.decades { gap: 24px; }
+.decade h3 { gap: 16px; margin: 0 0 16px; }
+.years { gap: var(--gut); }
+.years.ycards { gap: var(--gut); }
+.year-btn.ycard { gap: 4px; padding: 8px; }
+.ycard .rart { margin-bottom: 8px; }
+
+/* recap */
+.listen-hint { margin: -8px 0 24px; }
+.recap-grid { gap: var(--gut); }
+.recap-tile { gap: 4px; padding: 8px; }
+.recap-tile .rart { margin-bottom: 8px; }
+
+/* "Listen" pop-up and other dialogs */
+.modal { padding: 24px var(--m); }
+.modal-card { padding: 24px; }
+.modal .sub { margin: 0 0 24px; }
+.modal .stack { gap: 8px; }
+.listen-head { gap: 16px; margin-bottom: 32px; padding-right: 40px; }
+.listen-head img { width: 80px; height: 80px; }
+.listen-head .sub { margin: 4px 0 0; }
+.listen-links { gap: 32px; margin: 0 0 8px; }
+.listen-note { margin: 24px 0 0; }
+.steps { gap: 16px; margin: 0 0 16px; }
+.steps li { gap: 16px; }
+.keys { margin: 16px 0 0; }
+.setting { gap: 16px; padding: 16px 0; }
+
+/* Ultimate Last One, results, who you match with */
+.ult-head { margin: 8px 0 16px; }
+.ult-sub { margin: 8px 0 0; }
+.ult-menu { margin: 24px auto 0; }
+.ult-actions { gap: 16px; margin: 24px 0 8px; }
+.podium { gap: var(--gut); margin: 8px auto 16px; }
+.pod { gap: 4px; padding: 16px; }
+.part { margin: 4px 0 8px; }
+.ult-rank { gap: 8px; margin: 16px auto 0; }
+.ult-rank li { gap: 16px; padding: 8px 16px; }
+.share-box { margin: 24px auto 8px; padding: 16px 24px 8px; }
+.name-form { gap: 8px; margin-bottom: 8px; }
+.match-stats { gap: 16px; margin: 8px 0 16px; }
+.match-list { gap: 8px; }
+.match-list li { gap: 16px; padding: 16px; }
+.match-note { margin: 16px 0 0; }
+
+/* your stats */
+.stats-wrap { gap: var(--gut); }
+.tiles { gap: var(--gut); }
+.stats-cols, .stack-col { gap: var(--gut); }
+.panel { padding: 16px 24px; }
+.panel h3 { margin: 0 0 16px; }
+@media (max-width: 599px) {
+  .ult-rank li { gap: 8px; padding: 8px 12px; grid-template-columns: 36px 48px 1fr auto; }
+  .share-box, .panel { padding-left: 16px; padding-right: 16px; }
+  .name-form { flex-wrap: wrap; }
+  .name-form input { flex: 1 1 100%; min-width: 0; }
+}
+.screen-head .btn { white-space: nowrap; }
+@media (max-width: 599px) { /* phone: back button and the right-hand info share the top row, the title gets its own row */
+  .screen-head { grid-template-columns: auto 1fr; grid-template-areas: "back side" "title title"; row-gap: 8px; }
+  .screen-head > :first-child { grid-area: back; } .screen-head .screen-title { grid-area: title; } .screen-head .screen-sub { grid-area: side; justify-self: end; text-align: right; }
+}

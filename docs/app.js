@@ -640,8 +640,7 @@
       return `<div class="recap-tile listenable" data-listen="${esc(s.id)}" role="button" tabindex="0" title="Listen to this song"><div class="ry">${L(y)}</div><div class="rart"><img src="${esc(s.cover || s.mal || "")}" alt="" referrerpolicy="no-referrer" loading="lazy"></div><b>${esc(s.title)}</b><span>${esc(s.artist)}</span><small>${esc(s.anime)}</small></div>`; }).join("");
     ultScreen(`<header class="screen-head"><button class="btn ghost" data-u="menu">← Back</button><h2 class="screen-title">Your saved songs</h2><span class="screen-sub"></span></header>
       <p class="listen-hint">Tap a song to listen to it on Apple Music, Spotify or YouTube.</p>
-      <div class="recap-grid">${tiles}</div>
-      <div class="ult-actions"><button class="btn ghost" data-u="menu">Return to menu</button></div>`);
+      <div class="recap-grid">${tiles}</div>`);
   }
   // ---------- "Listen" pop-up: links to the song on Spotify (when we know the track), Apple Music and YouTube ----------
   const SEARCH = { sp: (t) => "https://open.spotify.com/search/" + encodeURIComponent(t), am: (t) => "https://music.apple.com/us/search?term=" + encodeURIComponent(t), yt: (t) => "https://www.youtube.com/results?search_query=" + encodeURIComponent(t) };
