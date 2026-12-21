@@ -364,6 +364,10 @@
     const ry = resumeYear(), rb = $("#mainMenu [data-act=resume]");
     rb.hidden = ry == null; if (ry != null) { rb.dataset.y = ry; $("#resumeSub").textContent = `Continue from ${L(ry)}`; }
     $("#mainMenu [data-act=play]").classList.toggle("primary", ry == null);
+    S.replay = false;
+    const done = SAVE() && allPicked(), pb = $("#mainMenu [data-act=play] span"); // after every year is saved, Play becomes Replay
+    if (done) { const U = store.get(KK("aos-ult"), null); $("#mainMenu [data-act=ult] small").textContent = U && !U.champ ? "Carry on with your run" : lastRun() ? "See your results" : "Your saved songs, head to head"; }
+    pb.firstChild.textContent = done ? "Replay" : "Play"; pb.querySelector("small").textContent = done ? "Play every year again from the start" : "Start from the first year";
     selectMM(0);
   }
   const mmList = () => [...document.querySelectorAll("#mainMenu .mm")].filter((x) => !x.hidden);
@@ -634,10 +638,10 @@
     S.phase = "recap";
     const tiles = ULT_YEARS().map((y) => { const s = pickedSong(y); if (!s) return "";
       return `<div class="recap-tile listenable" data-listen="${esc(s.id)}" role="button" tabindex="0" title="Listen to this song"><div class="ry">${L(y)}</div><div class="rart"><img src="${esc(s.cover || s.mal || "")}" alt="" referrerpolicy="no-referrer" loading="lazy"></div><b>${esc(s.title)}</b><span>${esc(s.artist)}</span><small>${esc(s.anime)}</small></div>`; }).join("");
-    ultScreen(`<header class="screen-head"><button class="btn ghost" data-u="done">← Back</button><h2 class="screen-title">Your saved songs</h2><span class="screen-sub">${ULT_YEARS().length} years</span></header>
+    ultScreen(`<header class="screen-head"><button class="btn ghost" data-u="menu">← Back</button><h2 class="screen-title">Your saved songs</h2><span class="screen-sub"></span></header>
       <p class="listen-hint">Tap a song to listen to it on Apple Music, Spotify or YouTube.</p>
       <div class="recap-grid">${tiles}</div>
-      <div class="ult-actions"><button class="btn primary" data-u="start">Ultimate Last One ♛</button><button class="btn ghost" data-u="menu">Return to menu</button></div>`);
+      <div class="ult-actions"><button class="btn ghost" data-u="menu">Return to menu</button></div>`);
   }
   // ---------- "Listen" pop-up: links to the song on Spotify (when we know the track), Apple Music and YouTube ----------
   const SEARCH = { sp: (t) => "https://open.spotify.com/search/" + encodeURIComponent(t), am: (t) => "https://music.apple.com/us/search?term=" + encodeURIComponent(t), yt: (t) => "https://www.youtube.com/results?search_query=" + encodeURIComponent(t) };
@@ -683,6 +687,8 @@
   }
   // U: { round, cur: song ids still to play this round, next: winners so far, champ }
   function ultNew() { const U = { round: 1, cur: shuffle(ULT_YEARS().map((y) => pickedSong(y)).filter(Boolean).map((s) => s.id)), next: [], champ: null, out: [] }; store.set(KK("aos-ult"), U); return U; }
+  // menu button: a run in progress carries on, a finished one shows its results, otherwise a new run starts
+  function ultOpen() { const U = store.get(KK("aos-ult"), null); if (lastRun() && !(U && !U.champ)) return renderResults(); ultStart(false); }
   function ultStart(again) {
     let U = store.get(KK("aos-ult"), null);
     const ok = U && !U.champ && [...U.cur, ...U.next].every((id) => songById(id));
@@ -911,7 +917,7 @@
     reveal(h.res, true);
     S.songs.forEach((x) => lookup(x).then((hit) => { if (S.year === year && hit) { x.preview = hit.preview; x.yt = hit.yt || x.yt; if (x.yt && !x.preview && !x.start) x.start = 12; } })); // so ▶ works
   }
-  const openOrResults = (year) => (SAVE() ? (pickedSong(year) ? showPicked(year) : openYear(year)) : S.history[year] ? showSaved(year) : openYear(year));
+  const openOrResults = (year) => (SAVE() ? (pickedSong(year) && !S.replay ? showPicked(year) : openYear(year)) : S.history[year] ? showSaved(year) : openYear(year));
 
   // ---------- stats page ----------
   function renderStats() {
@@ -989,7 +995,7 @@
   $("#toTitle").addEventListener("click", renderTitle);
   $("#yearsSummary").addEventListener("click", (e) => { if (e.target.id === "yearsReset") resetPicks(e.target); if (e.target.id === "yearsRecap") renderRecap(); if (e.target.id === "yearsUlt") renderDone(); });
   $("#menuBtn").addEventListener("click", pauseMenu);
-  const mmAct = { resume: () => { const y = +$("#mainMenu [data-act=resume]").dataset.y; if (y) openYear(y); }, play: () => playFromStart(), choose: renderMenu, ult: () => renderDone(), recap: () => renderRecap(), random: randomYear, how: () => howPanel(), settings: () => settingsPanel(), stats: renderStats };
+  const mmAct = { resume: () => { const y = +$("#mainMenu [data-act=resume]").dataset.y; if (y) openYear(y); }, play: () => (SAVE() && allPicked() ? ((S.replay = true), openYear(YRS()[0])) : playFromStart()), choose: renderMenu, ult: () => ultOpen(), recap: () => renderRecap(), random: randomYear, how: () => howPanel(), settings: () => settingsPanel(), stats: renderStats };
   $("#statsBack").addEventListener("click", renderTitle);
   $("#modeSwitch").addEventListener("click", (e) => { const b = e.target.closest("[data-mode]"); if (!b || b.disabled || b.dataset.mode === S.mode) return;
     if (b.dataset.mode !== "anime" && !(AOS.songYears && AOS.songYears.length)) return toast("Most streamed songs mode is still being built.");
