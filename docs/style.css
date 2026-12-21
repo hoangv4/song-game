@@ -517,13 +517,9 @@ html.vt .screen { animation: none; } /* the crossfade replaces the slide-in */
 .listen-head img { width: 84px; height: 84px; border-radius: 12px; object-fit: cover; flex: none; background: var(--panel); }
 .listen-head h2 { font-size: 26px; line-height: 1.1; }
 .listen-head .sub { margin: 4px 0 0; }
-.listen-links .listen-btn { display: flex; align-items: center; justify-content: center; gap: 10px; padding: 14px 18px; font-size: 17px; font-weight: 700; text-decoration: none; color: #fff; border: none; border-radius: 14px; }
-.listen-btn i { width: 22px; height: 22px; background: currentColor; -webkit-mask: var(--ic) center / contain no-repeat; mask: var(--ic) center / contain no-repeat; }
-.listen-btn.sp { background: #1db954; color: #04130a; }
-.listen-btn.am { background: linear-gradient(135deg, #fa233b, #fb5c74); }
-.listen-btn.yt { background: #ff0033; }
-.listen-btn:hover { filter: brightness(1.08); transform: translateY(-1px); }
-.listen-btn.sp i { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 0a12 12 0 1 0 0 24 12 12 0 0 0 0-24zm5.5 17.3a.75.75 0 0 1-1 .25c-2.8-1.7-6.4-2.1-10.6-1.2a.75.75 0 1 1-.3-1.5c4.6-1 8.5-.6 11.7 1.4.35.2.45.7.2 1.05zm1.5-3.3a.94.94 0 0 1-1.3.3c-3.2-2-8.2-2.6-12-1.4a.94.94 0 1 1-.55-1.8c4.4-1.3 9.8-.7 13.5 1.6.45.3.6.9.35 1.3zm.1-3.4C15.3 8.3 8.9 8.1 5.2 9.2a1.1 1.1 0 1 1-.65-2.15c4.25-1.3 11.3-1.05 15.7 1.6a1.1 1.1 0 0 1-1.15 1.95z'/%3E%3C/svg%3E"); }
-.listen-btn.am i { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M19 2.5v12.3a3.3 3.3 0 1 1-2-3V7.2l-8 1.7v8.6a3.3 3.3 0 1 1-2-3V5.4z'/%3E%3C/svg%3E"); }
-.listen-btn.yt i { --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M23.5 6.2a3 3 0 0 0-2.1-2.1C19.5 3.6 12 3.6 12 3.6s-7.5 0-9.4.5A3 3 0 0 0 .5 6.2 31 31 0 0 0 0 12a31 31 0 0 0 .5 5.8 3 3 0 0 0 2.1 2.1c1.9.5 9.4.5 9.4.5s7.5 0 9.4-.5a3 3 0 0 0 2.1-2.1A31 31 0 0 0 24 12a31 31 0 0 0-.5-5.8zM9.6 15.6V8.4l6.3 3.6z'/%3E%3C/svg%3E"); }
+.listen-links { display: flex; justify-content: center; gap: clamp(18px, 5vw, 30px); margin-top: 6px; }
+.listen-btn { display: block; width: clamp(64px, 18vw, 78px); height: clamp(64px, 18vw, 78px); border-radius: 50%; box-shadow: 0 8px 22px rgba(0, 0, 0, .35); transition: transform .18s var(--ease), box-shadow .18s; }
+.listen-btn svg { display: block; width: 100%; height: 100%; }
+.listen-btn:hover, .listen-btn:focus-visible { transform: translateY(-3px) scale(1.06); box-shadow: 0 12px 28px rgba(0, 0, 0, .45); outline: none; }
+.listen-btn:active { transform: scale(.96); }
 .listen-note { margin: 12px 0 0; color: var(--dim); font-size: 13px; text-align: center; }

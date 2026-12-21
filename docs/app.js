@@ -635,21 +635,27 @@
     const tiles = ULT_YEARS().map((y) => { const s = pickedSong(y); if (!s) return "";
       return `<div class="recap-tile listenable" data-listen="${esc(s.id)}" role="button" tabindex="0" title="Listen to this song"><div class="ry">${L(y)}</div><div class="rart"><img src="${esc(s.cover || s.mal || "")}" alt="" referrerpolicy="no-referrer" loading="lazy"></div><b>${esc(s.title)}</b><span>${esc(s.artist)}</span><small>${esc(s.anime)}</small></div>`; }).join("");
     ultScreen(`<header class="screen-head"><button class="btn ghost" data-u="done">← Back</button><h2 class="screen-title">Your saved songs</h2><span class="screen-sub">${ULT_YEARS().length} years</span></header>
-      <p class="listen-hint">Tap a song to listen to it on Spotify, Apple Music or YouTube.</p>
+      <p class="listen-hint">Tap a song to listen to it on Apple Music, Spotify or YouTube.</p>
       <div class="recap-grid">${tiles}</div>
       <div class="ult-actions"><button class="btn primary" data-u="start">Ultimate Last One ♛</button><button class="btn ghost" data-u="menu">Return to menu</button></div>`);
   }
   // ---------- "Listen" pop-up: links to the song on Spotify (when we know the track), Apple Music and YouTube ----------
   const SEARCH = { sp: (t) => "https://open.spotify.com/search/" + encodeURIComponent(t), am: (t) => "https://music.apple.com/us/search?term=" + encodeURIComponent(t), yt: (t) => "https://www.youtube.com/results?search_query=" + encodeURIComponent(t) };
+  // round icons for the "Listen" pop-up
+  const ICON = {
+    am: `<svg viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="amRing" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fd6a5e"/><stop offset=".5" stop-color="#e94fb6"/><stop offset="1" stop-color="#3ab5f5"/></linearGradient><linearGradient id="amNote" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fb5c74"/><stop offset=".55" stop-color="#c35bd8"/><stop offset="1" stop-color="#7a5cf5"/></linearGradient></defs><circle cx="32" cy="32" r="30" fill="#fff"/><circle cx="32" cy="32" r="28.4" fill="none" stroke="url(#amRing)" stroke-width="3.2"/><path fill="url(#amNote)" d="M43.5 14.5v22.6a5.6 5.6 0 1 1-3.2-5.05V22.3l-14.6 3.2v15.4a5.6 5.6 0 1 1-3.2-5.05V19.2z"/></svg>`,
+    sp: `<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="30" fill="#1ed760"/><g fill="none" stroke="#fff" stroke-linecap="round"><path d="M16.5 24.5c10.5-3.4 22.6-2.6 31.5 2.4" stroke-width="5"/><path d="M18.5 33.2c8.8-2.7 18.7-2 26.4 2.2" stroke-width="4.2"/><path d="M20.5 41.2c7-2.1 14.6-1.6 20.6 1.7" stroke-width="3.5"/></g></svg>`,
+    yt: `<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="32" r="30" fill="#ff0000"/><circle cx="32" cy="32" r="16" fill="none" stroke="#fff" stroke-width="2.6"/><path fill="#fff" d="M28 24.2v15.6L41 32z"/></svg>`,
+  };
   function listenLinks(s) {
     const term = `${s.title} ${s.artist}`, spId = (window.SONG_LINKS || {})[s.id];
     const pin = s.itunes && (String(s.itunes).match(/[?&]i=(\d+)/)?.[1] || String(s.itunes).match(/(\d{6,})(?!.*\d{6,})/)?.[1]);
     const ytId = s.yt || s.ytv;
-    const link = (cls, href, label, extra = "") => `<a class="btn listen-btn ${cls}" href="${esc(href)}" target="_blank" rel="noopener"${extra}><i aria-hidden="true"></i>${label}</a>`;
+    const link = (cls, href, label, extra = "") => `<a class="listen-btn ${cls}" href="${esc(href)}" target="_blank" rel="noopener" aria-label="Listen on ${label}" title="${label}"${extra}>${ICON[cls]}</a>`;
     openModal(`<div class="listen-head"><img src="${esc(s.cover || s.mal || "")}" alt="" referrerpolicy="no-referrer"><div><h2 id="modalTitle">${esc(s.title)}</h2><p class="sub">${esc(s.artist)} · ${esc(s.anime)} · ${L(s.year)}</p></div></div>
-      <div class="stack listen-links">
-        ${spId ? link("sp", "https://open.spotify.com/track/" + spId, "Spotify") : ""}
+      <div class="listen-links">
         ${link("am", pin ? "https://music.apple.com/us/song/" + pin : SEARCH.am(term), "Apple Music", pin ? "" : ' data-am-search="1"')}
+        ${spId ? link("sp", "https://open.spotify.com/track/" + spId, "Spotify") : ""}
         ${link("yt", ytId ? "https://www.youtube.com/watch?v=" + ytId : SEARCH.yt(term), "YouTube")}
       </div>${spId ? "" : `<p class="listen-note">Not on Spotify.</p>`}`);
     if (!pin) appleLink(s).then((url) => { const a = document.querySelector("#modalBody [data-am-search]"); if (url && a) { a.href = url; a.removeAttribute("data-am-search"); } });
@@ -746,7 +752,7 @@
     const podium = list.slice(0, 3).map(({ s }, k) => `<div class="pod ${medal(k)}${k === 0 ? " first" : ""} listenable" data-listen="${esc(s.id)}" role="button" tabindex="0" title="Listen to this song"><div class="pplace">${k === 0 ? "♛ " : ""}${placeName(k)}</div><div class="part"><img src="${esc(s.cover || s.mal || "")}" alt="" referrerpolicy="no-referrer"></div><b>${esc(s.title)}</b><span>${esc(s.artist)}</span><small>${esc(s.anime)} · ${L(s.year)}</small></div>`).join("");
     const rest = list.slice(3, 10).map(({ s, round }, k) => `<li class="listenable" data-listen="${esc(s.id)}" role="button" tabindex="0" title="Listen to this song"><b>#${k + 4}</b><img src="${esc(s.cover || s.mal || "")}" alt="" referrerpolicy="no-referrer"><span><em>${esc(s.title)}</em><small>${esc(s.artist)} · ${esc(s.anime)} · ${L(s.year)}</small></span><i>out in round ${round}</i></li>`).join("");
     ultScreen(`<div class="ult-head"><h2 class="ult-title">Your results</h2><p class="ult-sub">Ultimate Last One · ${list.length} songs</p></div>
-      <p class="listen-hint">Tap a song to listen to it on Spotify, Apple Music or YouTube.</p>
+      <p class="listen-hint">Tap a song to listen to it on Apple Music, Spotify or YouTube.</p>
       <div class="podium">${podium}</div>
       ${rest ? `<h3 class="ult-title small">Also made it far</h3><ol class="ult-rank">${rest}</ol>` : ""}
       <div class="share-box name-box"><p>Your name</p><small>Optional. Shown to other players on "Who you match with" instead of "Anonymous player".</small>
