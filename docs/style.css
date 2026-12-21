@@ -612,3 +612,12 @@ body { padding: 16px max(var(--m), env(safe-area-inset-left)) 88px; }
   .screen-head { grid-template-columns: auto 1fr; grid-template-areas: "back side" "title title"; row-gap: 8px; }
   .screen-head > :first-child { grid-area: back; } .screen-head .screen-title { grid-area: title; } .screen-head .screen-sub { grid-area: side; justify-self: end; text-align: right; }
 }
+
+/* quicker screen changes */
+::view-transition-old(root) { animation-duration: .1s; }
+::view-transition-new(root) { animation-duration: .2s; }
+.screen { animation-duration: .3s; }
+.mm { animation-duration: .35s; } .mm:nth-child(2) { animation-delay: .03s; } .mm:nth-child(3) { animation-delay: .06s; } .mm:nth-child(4) { animation-delay: .09s; }
+.pod { animation-duration: .35s; } .pod.first { animation-delay: .03s; } .pod.silver { animation-delay: .06s; } .pod.bronze { animation-delay: .09s; }
+.match-list li { animation-duration: .3s; }
+.match-list li:nth-child(n) { animation-delay: 0s; }

@@ -369,6 +369,13 @@
     if (done) { const U = store.get(KK("aos-ult"), null); $("#mainMenu [data-act=ult] small").textContent = U && !U.champ ? "Carry on with your run" : lastRun() ? "See your results" : "Your saved songs, head to head"; }
     pb.firstChild.textContent = done ? "Replay" : "Play"; pb.querySelector("small").textContent = done ? "Play every year again from the start" : "Start from the first year";
     selectMM(0);
+    if (done) warmCovers();
+  }
+  // load the saved songs' cover art in the background while the menu is open, so Recap and Ultimate Last One open with every picture ready
+  const warmed = new Set();
+  function warmCovers() {
+    const go = () => ULT_YEARS().forEach((y) => { const s = pickedSong(y), u = s && (s.cover || s.mal); if (!u || warmed.has(u)) return; warmed.add(u); const i = new Image(); i.referrerPolicy = "no-referrer"; i.decoding = "async"; i.src = u; });
+    (window.requestIdleCallback || ((f) => setTimeout(f, 300)))(go);
   }
   const mmList = () => [...document.querySelectorAll("#mainMenu .mm")].filter((x) => !x.hidden);
   function selectMM(k) { const b = mmList(); b.forEach((x, i) => x.classList.toggle("sel", i === k)); S.mmSel = k; }
@@ -637,7 +644,7 @@
   function renderRecap() {
     S.phase = "recap";
     const tiles = ULT_YEARS().map((y) => { const s = pickedSong(y); if (!s) return "";
-      return `<div class="recap-tile listenable" data-listen="${esc(s.id)}" role="button" tabindex="0" title="Listen to this song"><div class="ry">${L(y)}</div><div class="rart"><img src="${esc(s.cover || s.mal || "")}" alt="" referrerpolicy="no-referrer" loading="lazy"></div><b>${esc(s.title)}</b><span>${esc(s.artist)}</span><small>${esc(s.anime)}</small></div>`; }).join("");
+      return `<div class="recap-tile listenable" data-listen="${esc(s.id)}" role="button" tabindex="0" title="Listen to this song"><div class="ry">${L(y)}</div><div class="rart"><img src="${esc(s.cover || s.mal || "")}" alt="" referrerpolicy="no-referrer" decoding="async"></div><b>${esc(s.title)}</b><span>${esc(s.artist)}</span><small>${esc(s.anime)}</small></div>`; }).join("");
     ultScreen(`<header class="screen-head"><button class="btn ghost" data-u="menu">← Back</button><h2 class="screen-title">Your saved songs</h2><span class="screen-sub"></span></header>
       <p class="listen-hint">Tap a song to listen to it on Apple Music, Spotify or YouTube.</p>
       <div class="recap-grid">${tiles}</div>`);
