@@ -321,7 +321,28 @@
     fit.solo = { key, w, h }; g.style.setProperty("--solo-meta", h + "px");
   }
   const refit = () => { fit(); requestAnimationFrame(fit); };
-  addEventListener("resize", () => requestAnimationFrame(fit)); // once per frame while the window is being resized
+  addEventListener("resize", () => requestAnimationFrame(() => { fit(); fitPage(); fitModal(); })); // once per frame while the window is being resized
+  // Every page fits the window with nothing to scroll: a page taller than the window is shrunk (CSS zoom) just enough to fit.
+  // On a phone a page that would shrink below 60% scrolls instead, so text never gets too small to read.
+  function htmlZoom() { return parseFloat(getComputedStyle(document.documentElement).zoom) || 1; }
+  function fitPage() {
+    document.body.classList.toggle("nobar", $("#bar").hidden);
+    const el = ["title", "menu", "stats", "ult"].map((v) => $("#" + v)).find((x) => !x.hidden); if (!el) return;
+    el.style.zoom = "";
+    const room = innerHeight / htmlZoom() - 12 - 18, h = el.offsetHeight, k = Math.min(1, room / h);
+    if (k < 0.6 && innerWidth < 700) return;
+    if (k < 0.995) el.style.zoom = k.toFixed(4);
+    const de = document.documentElement; // margins and the like the first guess missed: shrink a touch more until nothing scrolls
+    for (let i = 0, z = k; i < 4 && de.scrollHeight > de.clientHeight; i++) { z *= (de.clientHeight / de.scrollHeight) * 0.997; el.style.zoom = z.toFixed(4); }
+  }
+  function fitModal() {
+    const c = $("#modal .modal-card"); if (!c || $("#modal").hidden) return;
+    c.style.zoom = ""; c.style.removeProperty("--mk"); const k = c.clientHeight / c.scrollHeight;
+    if (k < 0.995 && !(k < 0.6 && innerWidth < 700)) { c.style.zoom = k.toFixed(4); c.style.setProperty("--mk", k.toFixed(4)); } // --mk keeps its height limit the same on screen
+  }
+  { let t = 0; const later = () => { clearTimeout(t); t = setTimeout(() => { fitPage(); fitModal(); }, 60); }; // pages filled in later (votes, pictures, fonts) fit again
+    const mo = new MutationObserver(later); for (const v of ["title", "menu", "stats", "ult", "modalBody"]) { const e = document.getElementById(v); if (e) mo.observe(e, { childList: true, subtree: true }); }
+    if (document.fonts) document.fonts.ready.then(later); }
   if (document.fonts) document.fonts.addEventListener("loadingdone", () => { fit.solo = null; requestAnimationFrame(fit); }); // text gets a little wider once the web fonts arrive
 
   // ---------- views ----------
@@ -331,7 +352,7 @@
   if (VT) document.documentElement.classList.add("vt");
   let shown = null;
   function show(view) { // switch screens; a short crossfade where the browser supports it
-    const swap = () => { for (const v of ["title", "menu", "stats", "game", "ult"]) $("#" + v).hidden = view !== v; $("#bar").hidden = view !== "game"; scrollTo(0, 0); if (view === "game") fit(); };
+    const swap = () => { for (const v of ["title", "menu", "stats", "game", "ult"]) $("#" + v).hidden = view !== v; $("#bar").hidden = view !== "game"; scrollTo(0, 0); if (view === "game") fit(); else fitPage(); };
     const from = shown; shown = view;
     if (!VT || S.calm || from === view || !from) return swap();
     try { document.startViewTransition(() => { swap(); fit(); }); } catch { swap(); }
@@ -426,7 +447,7 @@
 
   // ---------- pop-up panels ----------
   let modalClose = null;
-  function openModal(html, onClose) { $("#modalBody").innerHTML = html; $("#modal").hidden = false; modalClose = onClose || null; setTimeout(() => { const f = $("#modalBody").querySelector("button, input"); if (f) f.focus(); }, 30); }
+  function openModal(html, onClose) { $("#modalBody").innerHTML = html; $("#modal").hidden = false; modalClose = onClose || null; fitModal(); setTimeout(() => { const f = $("#modalBody").querySelector("button, input"); if (f) f.focus(); }, 30); }
   function closeModal(silent) { if ($("#modal").hidden) return; $("#modal").hidden = true; const cb = modalClose; modalClose = null; if (!silent && cb) cb(); }
   const inGame = () => !$("#game").hidden;
   function pauseMenu() {
@@ -629,7 +650,7 @@
   const pickedSong = (y) => { const p = S.picks[y]; return p && AOS.list(y).find((x) => x.id === p.id); };
   const allPicked = () => ULT_YEARS().every((y) => pickedSong(y));
   const songById = (id) => { for (const y of ULT_YEARS()) { const s = AOS.list(y).find((x) => x.id === id); if (s) return s; } return null; };
-  function ultScreen(html) { stopAudio(); closeModal(true); $("#ult").classList.remove("final"); $("#grid").innerHTML = ""; S.songs = []; S.year = null; show("ult"); $("#ult").innerHTML = html; }
+  function ultScreen(html) { stopAudio(); closeModal(true); $("#ult").classList.remove("final", "recap", "results"); $("#grid").innerHTML = ""; S.songs = []; S.year = null; show("ult"); $("#ult").innerHTML = html; fitPage(); }
   function renderDone(fresh) {
     S.phase = "done";
     ultScreen(`<div class="ult-head"><h2 class="ult-title">${fresh ? "Every year saved!" : "Ultimate Last One"}</h2>
@@ -649,6 +670,7 @@
     ultScreen(`<header class="screen-head"><button class="btn ghost" data-u="menu">← Back</button><h2 class="screen-title">Your saved songs</h2><span class="screen-sub"></span></header>
       <p class="listen-hint">Tap a song to listen to it on Apple Music, Spotify or YouTube.</p>
       <div class="recap-grid">${tiles}</div>`);
+    $("#ult").classList.add("recap"); fitPage();
   }
   // ---------- "Listen" pop-up: links to the song on Spotify (when we know the track), Apple Music and YouTube ----------
   const SEARCH = { sp: (t) => "https://open.spotify.com/search/" + encodeURIComponent(t), am: (t) => "https://music.apple.com/us/search?term=" + encodeURIComponent(t), yt: (t) => "https://www.youtube.com/results?search_query=" + encodeURIComponent(t) };
@@ -779,13 +801,14 @@
     const rest = (bracket ? list.slice(3).filter((x) => x.place <= 5) : list.slice(3, 10)).map(({ s, round, place }, k) => `<li class="listenable" data-listen="${esc(s.id)}" role="button" tabindex="0" title="Listen to this song"><b>#${bracket ? place : k + 4}</b><img src="${esc(s.cover || s.mal || "")}" alt="" referrerpolicy="no-referrer"><span><em>${esc(s.title)}</em><small>${esc(s.artist)} · ${esc(s.anime)} · ${L(s.year)}</small></span><i>${bracket ? stage(place) : `out in round ${round}`}</i></li>`).join("");
     ultScreen(`<div class="ult-head"><h2 class="ult-title">Your results</h2><p class="ult-sub">Ultimate Last One · ${list.length} songs</p></div>
       <p class="listen-hint">Tap a song to listen to it on Apple Music, Spotify or YouTube.</p>
-      <div class="podium">${podium}</div>
+      <div class="res-cols"><div class="res-l"><div class="podium">${podium}</div></div><div class="res-r">
       ${rest ? `<h3 class="ult-title small">${bracket ? "The rest of your top 8" : "Also made it far"}</h3><ol class="ult-rank">${rest}</ol>` : ""}
       <div class="share-box name-box"><p>Your name</p><small>Optional. Shown to other players on "Who you match with" instead of "Anonymous player".</small>
         <form class="name-form" data-u-form="name"><input id="endName" type="text" maxlength="30" placeholder="Anonymous" value="${esc(S.name)}" autocomplete="nickname"><button class="btn primary" type="submit">Save name</button></form></div>
       <div class="share-box"><p>Share your results</p><div class="ult-actions">
         <button class="btn primary" data-u="share">Share image</button></div></div>
-      <div class="ult-actions"><button class="btn primary" data-u="matches">Who you match with →</button><button class="btn ghost" data-u="restart">Play again</button><button class="btn ghost" data-u="menu">Main menu</button></div>`);
+      <div class="ult-actions"><button class="btn primary" data-u="matches">Who you match with →</button><button class="btn ghost" data-u="restart">Play again</button><button class="btn ghost" data-u="menu">Main menu</button></div></div></div>`);
+    $("#ult").classList.add("results"); fitPage();
   }
   const siteUrl = () => location.origin + location.pathname.replace(/index\.html$/, "");
   function resultsText() {
