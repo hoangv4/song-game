@@ -509,18 +509,37 @@
     updateBar();
   }
 
+  async function yearSongs(year) { // the 10 songs a year is played with
+    let ids = null; // "Most streamed songs" years: the server says which 10 candidates have the most streams
+    if (year >= 10000) { try { const r = await fetch("/api/years?mode=" + (year < 12000 ? "endings" : "songs")); if (r.ok) ids = ((await r.json()).years.find((y) => y.year === year) || {}).ids; } catch {} }
+    const all = AOS.list(year), chosen = ids ? ids.map((id) => all.find((x) => x.id === id)).filter(Boolean) : [];
+    return chosen.length >= 3 ? chosen : all.slice(0, 10);
+  }
+  // While you pick and look at the results of one year, the next year gets ready in the background: its clips are found,
+  // their volume measured and their covers decoded, so "Loading songs…" and "Levelling the volume…" are over almost at once.
+  const warmedYears = new Set();
+  async function warmYear(year) {
+    if (year == null || warmedYears.has(year)) return; warmedYears.add(year);
+    try {
+      const list = await yearSongs(year);
+      await Promise.all(list.map(async (s) => {
+        if (!s.checked) { const hit = await lookup(s); s.checked = true;
+          if (hit) { s.preview = hit.preview; s.art = s.cover || hit.art; s.yt = hit.yt || s.yt; if (s.yt && !s.preview && !s.start) s.start = 12; } }
+        const src = s.cover || s.art; if (src) { const im = new Image(); im.referrerPolicy = "no-referrer"; im.src = src; im.decode && im.decode().catch(() => {}); }
+      }));
+      for (const s of list) await measureLoudness(s); // one clip at a time, so a song you play meanwhile still starts quickly
+    } catch { warmedYears.delete(year); }
+  }
   async function openYear(year) {
     stopAudio(); S.year = year; rememberYear(year); S.phase = "loading"; S.order = [];
-    let ids = null; // "Most streamed songs" years: the server says which 10 candidates have the most streams
-    if (year >= 10000) { try { const r = await fetch("/api/years?mode=" + (year < 12000 ? "endings" : "songs")); if (r.ok) ids = ((await r.json()).years.find((y) => y.year === year) || {}).ids; } catch {} if (S.year !== year) return; }
-    const all = AOS.list(year), chosen = ids ? ids.map((id) => all.find((x) => x.id === id)).filter(Boolean) : [];
-    S.songs = shuffle(chosen.length >= 3 ? chosen : all.slice(0, 10)); S.songs.forEach((s) => { if (s.cover) s.art = s.cover; }); // cards show the anime's official art
+    const list = await yearSongs(year); if (S.year !== year) return;
+    S.songs = shuffle(list.slice()); S.songs.forEach((s) => { if (s.cover) s.art = s.cover; }); // cards show the anime's official art
     S.paused = false; closeModal(true); show("game"); setBar({});
     $("#year").textContent = L(year); $("#hint").textContent = "Loading songs…";
     $("#grid").className = "grid" + (isSolo(year) ? " solo" : ""); $("#grid").style.width = ""; $("#grid").innerHTML = S.songs.map(cardHTML).join(""); refit();
     let done = 0;
     await Promise.all(S.songs.map(async (s, i) => {
-      const hit = await lookup(s); if (S.year !== year) return;
+      const hit = s.checked ? null : await lookup(s); if (S.year !== year) return; // songs got ready in the background (warmYear) skip the wait
       const was = s.art; s.checked = true; ++done;
       if (hit) { s.preview = hit.preview; s.art = s.cover || hit.art; s.yt = hit.yt || s.yt; if (s.yt && !s.preview && !s.start) s.start = 12; }
       if (S.phase !== "loading") return; // already moved on: leave the cards alone
@@ -582,6 +601,7 @@
   // ---------- "Save one song" mode: pick your favourite, see what everyone picked ----------
   function startPicking() {
     stopAudio(); clearCurrent(); S.phase = "pick"; S.choice = -1;
+    { const ys = YRS(), k = ys.indexOf(S.year); if (k >= 0 && k < ys.length - 1) setTimeout(() => warmYear(ys[k + 1]), 400); } // get the next year ready while this one is picked
     $("#grid").classList.remove("listening"); $("#grid").classList.add("ranking", "picking");
     document.querySelectorAll("#grid .card").forEach((c, k) => c.style.setProperty("--k", k));
     setBar({}); refreshPick(); refit();

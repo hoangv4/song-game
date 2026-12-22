@@ -672,8 +672,9 @@ body.nobar { padding-bottom: 16px; }
 }
 
 /* ---------- the BakaBeats logo picture: same glow, moving shine and soft reflection as the old lettering ---------- */
-.logo-img { position: relative; display: block; width: min(92vw, 1000px, calc(100dvh / var(--hz, 1) * .27 * 2.463)); margin-bottom: 0; filter: drop-shadow(0 6px 30px rgba(80, 170, 255, .35)); }
-.logo-img img { display: block; width: 100%; height: auto; }
+.logo-img { position: relative; display: block; width: min(92vw, 1000px, calc(100dvh / var(--hz, 1) * .27 * 2.463)); margin-bottom: 0; }
+/* the glow sits on the picture alone: it is drawn once and kept, while only the shine moves (a glow around the moving shine had to be redrawn every frame) */
+.logo-img img { display: block; width: 100%; height: auto; filter: drop-shadow(0 6px 30px rgba(80, 170, 255, .35)); }
 .logo-sheen { position: absolute; inset: 0; pointer-events: none;
   background: linear-gradient(100deg, transparent 38%, rgba(255, 255, 255, .55) 48%, rgba(255, 255, 255, .8) 50%, rgba(255, 255, 255, .55) 52%, transparent 62%); background-size: 250% 100%; animation: shimmer 7s linear infinite;
   -webkit-mask: url(logo.webp) center / 100% 100% no-repeat; mask: url(logo.webp) center / 100% 100% no-repeat; }
