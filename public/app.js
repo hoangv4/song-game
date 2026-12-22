@@ -305,6 +305,7 @@
     const z = parseFloat(getComputedStyle(document.documentElement).zoom) || 1; // big monitors enlarge the page (style.css); window sizes are in screen pixels, card sizes in page pixels
     let avail = (innerHeight - (g.getBoundingClientRect().top + scrollY)) / z - Math.max($("#bar").offsetHeight || 0, 84) - 6;
     const el = solo ? g.querySelector(".card.current") : g; if (!el) return;
+    g.style.minHeight = solo ? Math.max(0, avail) + "px" : ""; // listening card: centred in the space between the year and the bottom bar
     if (solo) { g.style.width = ""; avail = avail * 0.8; } // listening card: a bit smaller than the full screen; drop any width left over from a results screen
     if (!solo && getComputedStyle(g).gridTemplateColumns.split(" ").length < 3) { g.style.width = ""; return; } // phones: scroll instead of tiny cards
     const set = solo ? (w) => g.style.setProperty("--solo-w", w + "px") : (w) => (g.style.width = w + "px");
@@ -321,9 +322,11 @@
     if (fit.solo && fit.solo.key === key) { set(fit.solo.w); g.style.setProperty("--solo-meta", fit.solo.h + "px"); return; }
     g.style.removeProperty("--solo-meta");
     const each = (f) => { for (const c of g.querySelectorAll(".card")) { const was = c.classList.contains("current"); if (!was) c.classList.add("current", "measuring"); f(c); if (!was) c.classList.remove("current", "measuring"); } };
+    // artist and anime stay on one line: a long name gets slightly smaller text (down to 72%) instead of a second line, so the name box stays short
+    const oneLine = (c) => { for (const t of c.querySelectorAll(".meta span, .meta small")) { t.style.fontSize = ""; const base = parseFloat(getComputedStyle(t).fontSize); let f = base; while (t.scrollWidth > t.clientWidth + 1 && f > base * 0.72) { f -= 1; t.style.fontSize = f + "px"; } } };
     let w = Infinity, h = 0;
     each((c) => (w = Math.min(w, best(c))));
-    set(w); each((c) => (h = Math.max(h, c.querySelector(".meta").offsetHeight))); // and the same height: every name box as tall as the tallest one
+    set(w); each(oneLine); each((c) => (h = Math.max(h, c.querySelector(".meta").offsetHeight))); // and the same height: every name box as tall as the tallest one
     fit.solo = { key, w, h }; g.style.setProperty("--solo-meta", h + "px");
   }
   const refit = () => { fit(); requestAnimationFrame(fit); };
@@ -1104,7 +1107,7 @@
   $("#modalBody").addEventListener("change", (e) => { if (e.target.id === "setName") fetch("/api/name", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ voter: S.voter, name: S.name }) }).catch(() => {}); fetch("/api/name", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ voter: S.voter + "-ed", name: S.name }) }).catch(() => {}); }); // put the new name on earlier picks too
   $("#modalBody").addEventListener("input", (e) => { if (e.target.id === "setName") { S.name = e.target.value.trim().slice(0, 30); store.set("aos-name", S.name); } if (e.target.id === "setVol") { $("#vol").value = e.target.value; $("#vol").dispatchEvent(new Event("input")); } });
   $("#lock").addEventListener("click", () => (S.phase === "pick" ? savePick() : lock()));
-  $("#startBtn").addEventListener("click", () => { boostAudio(1); listen(); }); // set up the levelling player during the click so the browser allows it // set up the louder player during the click so the browser allows it
+  $("#start").addEventListener("click", () => { if (S.phase !== "ready" || $("#start").hidden) return; boostAudio(1); listen(); }); // a click anywhere on the start screen starts, not only the button; // set up the levelling player during the click so the browser allows it // set up the louder player during the click so the browser allows it
   document.addEventListener("pointerdown", wakeAudio);
   // "Click anywhere" means anywhere: the empty edges and the space under the cards count too, not only the game area itself
   const outside = (e) => !e.target.closest("button, a, input, select, label, #bar, #modal, #ytbox, .toast");

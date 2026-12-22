@@ -199,6 +199,11 @@ body.calm .logo-main { animation: none; background-position: 40% 0; }
 .grid.solo:not(.ranking):not(.reveal-mode) .card.current .meta b { font-size: clamp(30px, 3.6vw, 52px); -webkit-line-clamp: 2; }
 .grid.solo:not(.ranking):not(.reveal-mode) .card.current .meta span { font-size: clamp(20px, 2vw, 30px); }
 .grid.solo:not(.ranking):not(.reveal-mode) .card.current .meta small { font-size: clamp(20px, 2vw, 30px); -webkit-line-clamp: 2; }
+.grid.solo:not(.ranking):not(.reveal-mode) .card.current .meta :is(span, small) { display: block; white-space: nowrap; text-overflow: ellipsis; }
+/* listening card: the names size with the card (cqi = 1% of its width), so a small window gets a smaller name instead of a tall name box */
+.grid.solo:not(.ranking):not(.reveal-mode) .card.current { container-type: inline-size; }
+.grid.solo:not(.ranking):not(.reveal-mode) .card.current .meta b { font-size: clamp(24px, 10cqi, 52px); }
+.grid.solo:not(.ranking):not(.reveal-mode) .card.current .meta :is(span, small) { font-size: clamp(16px, 5.8cqi, 30px); }
 .grid.solo:not(.ranking):not(.reveal-mode) .card.current .bar-prog { height: 10px; }
 .grid.solo:not(.ranking):not(.reveal-mode) .card.current .fallback { font-size: clamp(24px, 3vw, 44px); }
 .grid.solo.ranking .card { animation: cardIn .6s var(--ease) both; animation-delay: calc(var(--k, 0) * 45ms); }
@@ -209,6 +214,7 @@ body.calm .logo-main { animation: none; background-position: 40% 0; }
 
 /* start button + countdown */
 .overlay { position: fixed; inset: 0; background: radial-gradient(circle, rgba(5, 16, 30, .55), rgba(2, 8, 16, .85)); display: flex; flex-direction: column; gap: 18px; align-items: center; justify-content: center; z-index: 5; backdrop-filter: blur(4px); animation: screenIn .4s ease both; }
+#start { cursor: pointer; }
 .start-btn { position: relative; width: 150px; height: 150px; border-radius: 50%; border: 0; cursor: pointer; background: radial-gradient(circle at 35% 30%, #d9f1ff, #7cc8ff 55%, #2f7fd0); color: var(--ink);
   box-shadow: 0 0 60px rgba(124, 200, 255, .6), inset 0 -6px 16px rgba(0, 40, 90, .35); transition: transform .2s var(--ease); }
 .start-btn:hover { transform: scale(1.06); }
