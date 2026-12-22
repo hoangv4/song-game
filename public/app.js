@@ -693,7 +693,18 @@
     return (amCache[s.id] = found);
   }
   // U: { round, cur: song ids still to play this round, next: winners so far, champ }
-  function ultNew() { const U = { round: 1, cur: shuffle(ULT_YEARS().map((y) => pickedSong(y)).filter(Boolean).map((s) => s.id)), next: [], champ: null, out: [] }; store.set(KK("aos-ult"), U); return U; }
+  // A proper bracket: if the number of songs isn't 16, 32…, an opening round first cuts it down to one of those, and the songs drawn
+  // for a bye skip only that round. After that every round halves cleanly, so the round a song goes out in fixes its place:
+  // 2nd, 3rd (both semi-finalists), 5th (all four quarter-finalists) and so on, with no song moving up just because it skipped a duel.
+  function ultNew() {
+    const ids = shuffle(ULT_YEARS().map((y) => pickedSong(y)).filter(Boolean).map((s) => s.id));
+    let P = 1; while (P * 2 <= ids.length) P *= 2;
+    const byes = ids.length === P ? 0 : 2 * P - ids.length; // songs that skip the opening round
+    const U = { round: 1, cur: ids.slice(byes), next: ids.slice(0, byes), champ: null, out: [], opening: byes > 0 };
+    U.after = U.next.length + U.cur.length / 2; // songs still in after this round
+    store.set(KK("aos-ult"), U); return U;
+  }
+  const roundName = (U) => U.round === 1 && U.opening ? "Opening round" : ({ 1: "Final", 2: "Semi-finals", 4: "Quarter-finals", 8: "Round of 16", 16: "Round of 32" })[U.after] || `Round ${U.round}`;
   // menu button: a run in progress carries on, a finished one shows its results, otherwise a new run starts
   function ultOpen() { const U = store.get(KK("aos-ult"), null); if (lastRun() && !(U && !U.champ)) return renderResults(); ultStart(false); }
   function ultStart(again) {
@@ -707,7 +718,7 @@
     if (U.cur.length === 1) U.next.push(U.cur.shift()); // odd one out: straight through to the next round
     if (!U.cur.length) {
       if (U.next.length <= 1) { U.champ = U.next[0] || null; store.set(KK("aos-ult"), U); store.set(KK("aos-ult-last"), { champ: U.champ, out: U.out || [], at: Date.now() }); return ultChampion(); }
-      U.round++; U.cur = shuffle(U.next); U.next = [];
+      U.round++; U.cur = shuffle(U.next); U.next = []; if (U.after != null) U.after = Math.floor(U.cur.length / 2);
     }
     store.set(KK("aos-ult"), U); ultDuel();
   }
@@ -716,7 +727,7 @@
     S.phase = "duel";
     const fin = left === 2; // the last duel: decides the champion
     ultScreen(`<div class="ult-head${fin ? " final" : ""}"><h2 class="ult-title">Ultimate Last One</h2>
-        <p class="ult-sub">${fin ? `<span class="final-tag">★ Final Round ★</span>` : `Round ${U.round} · ${left} left standing`}</p><p class="ult-hint">Press ♥ Save on the one you want to keep · click a card or press <kbd>←</kbd> <kbd>→</kbd> to listen</p></div>
+        <p class="ult-sub">${fin ? `<span class="final-tag">★ Final Round ★</span>` : `${U.after != null ? roundName(U) : "Round " + U.round} · ${left} left standing`}</p><p class="ult-hint">Press ♥ Save on the one you want to keep · click a card or press <kbd>←</kbd> <kbd>→</kbd> to listen</p></div>
       <div class="duel${fin ? " final" : ""}">${[a, b].map((s, i) => `<div class="side" data-side="${i}"><div class="dyear">${L(s.year)}</div>${cardHTML(s, i)}</div>`).join(`<div class="vs">VS</div>`)}</div>
       <div class="ult-actions"><button class="btn ghost" data-u="restart">Start over</button><button class="btn ghost" data-u="menu">Main menu</button></div>`);
     $("#ult").classList.toggle("final", fin);
@@ -728,7 +739,7 @@
     if (S.phase !== "duel") return;
     const U = S.ult, win = U.cur[i]; S.phase = "duel-anim"; stopAudio();
     const sides = document.querySelectorAll("#ult .side"); sides.forEach((x, k) => x.classList.add(k === i ? "keep" : "out"));
-    (U.out ||= []).push({ id: U.cur[1 - i], round: U.round, left: U.cur.length + U.next.length }); // who went out, and when: gives the final ranking
+    (U.out ||= []).push({ id: U.cur[1 - i], round: U.round, left: U.cur.length + U.next.length, place: U.after != null ? U.after + 1 : undefined }); // who went out, and when: gives the final ranking
     U.next.push(win); U.cur.splice(0, 2); store.set(KK("aos-ult"), U);
     setTimeout(ultStep, S.calm ? 150 : 650);
   }
@@ -754,20 +765,22 @@
   const lastRun = () => { const R = store.get(KK("aos-ult-last"), null); return R && songById(R.champ) ? R : null; };
   function finalOrder() { // champion first, then the songs that lasted longest
     const R = lastRun(); if (!R) return [];
-    const out = (R.out || []).slice().reverse().map((o) => ({ s: songById(o.id), round: o.round })).filter((x) => x.s);
-    return [{ s: songById(R.champ), round: null }, ...out];
+    const out = (R.out || []).slice().reverse().map((o, k) => ({ s: songById(o.id), round: o.round, place: o.place || k + 2 })).filter((x) => x.s); // runs from before the bracket: place by order
+    return [{ s: songById(R.champ), round: null, place: 1 }, ...out];
   }
   const medal = (k) => ["gold", "silver", "bronze", "bronze"][k] || "";
   const placeName = (k) => ["Champion", "Runner-up", "Semi-final", "Semi-final"][k] || `#${k + 1}`;
+  const stage = (place) => ({ 2: "Runner-up", 3: "Semi-finalist", 5: "Quarter-finalist", 9: "Round of 16" })[place] || "";
   function renderResults() {
     const list = finalOrder(); if (!list.length) return renderDone();
     S.phase = "results";
     const podium = list.slice(0, 3).map(({ s }, k) => `<div class="pod ${medal(k)}${k === 0 ? " first" : ""} listenable" data-listen="${esc(s.id)}" role="button" tabindex="0" title="Listen to this song"><div class="pplace">${k === 0 ? "♛ " : ""}${placeName(k)}</div><div class="part"><img src="${esc(s.cover || s.mal || "")}" alt="" referrerpolicy="no-referrer"></div><b>${esc(s.title)}</b><span>${esc(s.artist)}</span><small>${esc(s.anime)} · ${L(s.year)}</small></div>`).join("");
-    const rest = list.slice(3, 10).map(({ s, round }, k) => `<li class="listenable" data-listen="${esc(s.id)}" role="button" tabindex="0" title="Listen to this song"><b>#${k + 4}</b><img src="${esc(s.cover || s.mal || "")}" alt="" referrerpolicy="no-referrer"><span><em>${esc(s.title)}</em><small>${esc(s.artist)} · ${esc(s.anime)} · ${L(s.year)}</small></span><i>out in round ${round}</i></li>`).join("");
+    const bracket = list.some((x) => x.place !== list.indexOf(x) + 1); // new runs: shared places, show down to the quarter-finals (the top 8)
+    const rest = (bracket ? list.slice(3).filter((x) => x.place <= 5) : list.slice(3, 10)).map(({ s, round, place }, k) => `<li class="listenable" data-listen="${esc(s.id)}" role="button" tabindex="0" title="Listen to this song"><b>#${bracket ? place : k + 4}</b><img src="${esc(s.cover || s.mal || "")}" alt="" referrerpolicy="no-referrer"><span><em>${esc(s.title)}</em><small>${esc(s.artist)} · ${esc(s.anime)} · ${L(s.year)}</small></span><i>${bracket ? stage(place) : `out in round ${round}`}</i></li>`).join("");
     ultScreen(`<div class="ult-head"><h2 class="ult-title">Your results</h2><p class="ult-sub">Ultimate Last One · ${list.length} songs</p></div>
       <p class="listen-hint">Tap a song to listen to it on Apple Music, Spotify or YouTube.</p>
       <div class="podium">${podium}</div>
-      ${rest ? `<h3 class="ult-title small">Also made it far</h3><ol class="ult-rank">${rest}</ol>` : ""}
+      ${rest ? `<h3 class="ult-title small">${bracket ? "The rest of your top 8" : "Also made it far"}</h3><ol class="ult-rank">${rest}</ol>` : ""}
       <div class="share-box name-box"><p>Your name</p><small>Optional. Shown to other players on "Who you match with" instead of "Anonymous player".</small>
         <form class="name-form" data-u-form="name"><input id="endName" type="text" maxlength="30" placeholder="Anonymous" value="${esc(S.name)}" autocomplete="nickname"><button class="btn primary" type="submit">Save name</button></form></div>
       <div class="share-box"><p>Share your results</p><div class="ult-actions">
@@ -777,7 +790,7 @@
   const siteUrl = () => location.origin + location.pathname.replace(/index\.html$/, "");
   function resultsText() {
     const l = finalOrder();
-    return [`My BakaBeats Ultimate Last One ♛${ED() ? " (endings)" : ""}`, ...l.slice(0, 5).map(({ s }, k) => `${k === 0 ? "♛" : "#" + (k + 1)} ${s.title} – ${s.artist} (${s.anime}, ${L(s.year)})`), `Play: ${siteUrl()}`].join("\n");
+    return [`My BakaBeats Ultimate Last One ♛${ED() ? " (endings)" : ""}`, ...l.slice(0, 5).map(({ s, place }, k) => `${k === 0 ? "♛" : "#" + place} ${s.title} – ${s.artist} (${s.anime}, ${L(s.year)})`), `Play: ${siteUrl()}`].join("\n");
   }
   const loadImg = (src) => new Promise((ok) => { if (!src) return ok(null); const i = new Image(); i.crossOrigin = "anonymous"; i.referrerPolicy = "no-referrer";
     i.onload = () => ok(i); i.onerror = () => ok(null); i.src = src + (src.includes("?") ? "&" : "?") + "share=1"; }); // separate URL: a copy cached without CORS would block the canvas
@@ -798,7 +811,7 @@
     const rowY = Y0 + S0 + 160, rh = 104;
     l.slice(1).forEach(({ s }, k) => { const Y = rowY + k * rh, X = 90; x.textAlign = "left";
       x.fillStyle = "rgba(255,255,255,.05)"; x.beginPath(); x.roundRect(X - 20, Y - 8, W - 2 * X + 40, rh - 12, 18); x.fill();
-      x.fillStyle = ["#e6ecf5", "#e0a96d", "#e0a96d", "#9fb4cc"][k]; x.font = '52px "Bebas Neue", Impact, sans-serif'; x.fillText("#" + (k + 2), X, Y + 60);
+      x.fillStyle = ["#e6ecf5", "#e0a96d", "#e0a96d", "#9fb4cc"][k]; x.font = '52px "Bebas Neue", Impact, sans-serif'; x.fillText("#" + l[k + 1].place, X, Y + 60);
       cover(imgs[k + 1], X + 80, Y, 80);
       x.fillStyle = "#fff"; x.font = '600 32px Inter, sans-serif'; x.fillText(fit(s.title, 680, x.font), X + 184, Y + 36);
       x.fillStyle = "#9fc3e6"; x.font = '24px Inter, sans-serif'; x.fillText(fit(`${s.artist} · ${s.anime} · ${L(s.year)}`, 680, x.font), X + 184, Y + 72); });
