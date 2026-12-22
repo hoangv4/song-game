@@ -21,7 +21,9 @@ const tot = (id) => (S[id] ? (S[id].y || 0) + (S[id].s || 0) : 0); // total = Yo
 // which 10 songs each year plays (same rule as server.js)
 const yearsOf = (list) => list.map((y) => {
   const all = AOS.list(y), counted = all.every((s) => S[s.id] && S[s.id].d);
-  const ids = (y >= 10000 && counted ? all.slice().sort((a, b) => tot(b.id) - tot(a.id)) : all).slice(0, 10).map((s) => s.id);
+  const sorted = y >= 10000 && counted ? all.slice().sort((a, b) => tot(b.id) - tot(a.id)) : all, top = sorted.slice(0, 10);
+  if (y >= 10000 && counted) for (const k of sorted.slice(10).filter((s) => s.keep)) { const i = top.map((s) => !!s.keep).lastIndexOf(false); if (i < 0) break; top.splice(i, 1); top.push(k); } // songs marked keep (they have votes) stay in; the lowest unmarked song makes room
+  const ids = top.map((s) => s.id);
   return { year: y, ready: ids.length >= 3 && ids.every((id) => tot(id) > 0), count: ids.length, ids };
 });
 const years = { anime: yearsOf(AOS.years), songs: yearsOf(AOS.songYears || []), endings: yearsOf(AOS.edYears || []) };

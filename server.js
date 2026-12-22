@@ -192,7 +192,9 @@ function pick(year, st = loadStats()) {
   const all = AOS.list(year);
   if (year < 10000 || !all.every((s) => st[s.id] && st[s.id].asOf)) return all.slice(0, 10);
   const tot = (s) => { const x = st[s.id] || {}; return (num(x.youtube && x.youtube.views) || 0) + (num(x.spotify && x.spotify.streams) || 0); }; // total = YouTube + Spotify
-  return all.slice().sort((a, b) => tot(b) - tot(a)).slice(0, 10);
+  const sorted = all.slice().sort((a, b) => tot(b) - tot(a)), top = sorted.slice(0, 10);
+  for (const k of sorted.slice(10).filter((s) => s.keep)) { const i = top.map((s) => !!s.keep).lastIndexOf(false); if (i < 0) break; top.splice(i, 1); top.push(k); } // songs marked keep (they have votes) stay in; the lowest unmarked song makes room
+  return top;
 }
 function totalsFor(year) {
   const st = loadStats();
