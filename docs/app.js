@@ -358,7 +358,7 @@
   if (VT) document.documentElement.classList.add("vt");
   let shown = null;
   function show(view) { // switch screens; a short crossfade where the browser supports it
-    const swap = () => { for (const v of ["title", "menu", "stats", "game", "ult"]) $("#" + v).hidden = view !== v; $("#bar").hidden = view !== "game"; scrollTo(0, 0); if (view === "game") fit(); else fitPage(); };
+    const swap = () => { for (const v of ["title", "menu", "stats", "game", "ult"]) $("#" + v).hidden = view !== v; $("#bar").hidden = view !== "game"; document.body.classList.toggle("nobar", view !== "game"); scrollTo(0, 0); if (view === "game") fit(); else fitPage(); };
     const from = shown; shown = view;
     if (!VT || S.calm || from === view || !from) return swap();
     try { document.startViewTransition(() => { swap(); fit(); }); } catch { swap(); }
@@ -395,6 +395,7 @@
     S.replay = false;
     const done = SAVE() && allPicked(), pb = $("#mainMenu [data-act=play] span"); // after every year is saved, Play becomes Replay
     if (done) { const U = store.get(KK("aos-ult"), null); $("#mainMenu [data-act=ult] small").textContent = U && !U.champ ? "Carry on with your run" : lastRun() ? "See your results" : "Your saved songs, head to head"; }
+    $("#mainMenu [data-act=play]").hidden = ry != null && !done; // partway through, Resume is the way on: no second, similar button
     pb.firstChild.textContent = done ? "Replay" : "Play"; pb.querySelector("small").textContent = done ? "Play every year again from the start" : "Start from the first year";
     selectMM(0);
     if (done) warmCovers();
@@ -484,7 +485,7 @@
       <ol class="steps">
         <li><b>1</b><span>Pick a year. You hear its 10 most streamed anime ${W()}, ${S.clipMs / 1000} seconds each. Click or press <kbd>Space</kbd> to skip ahead.</span></li>
         <li><b>2</b><span>Press <b>Save</b> on the one song you would keep. Tap ▶ on any card to hear 30 seconds again.</span></li>
-        <li><b>3</b><span>See what share of all players saved each song. Click anywhere outside the cards to go to the next year. You can change your pick later; your vote moves with it.</span></li>
+        <li><b>3</b><span>See what share of all players saved each song. Press Next year, or click anywhere outside the cards, to go on. You can change your pick later; your vote moves with it.</span></li>
       </ol>`, back);
     openModal(`<h2 id="modalTitle">How to play</h2><p class="sub">Guess which anime openings the world listens to most.</p>
       <ol class="steps">
@@ -647,7 +648,7 @@
     });
     const mine = S.songs[idx[pickedId]], mp = total ? Math.round((100 * (counts[pickedId] || 0)) / total) : 0;
     $("#hint").innerHTML = `<span class="scoreline"><span>GLOBAL RANKINGS · ${total} ${total === 1 ? "player" : "players"}${mine ? ` · ${mp}% saved “${esc(mine.title)}” like you` : ""}${saved ? ` · your pick from ${esc(S.picks[S.year].at)}` : ""}</span></span><span class="tapnext">Click anywhere outside the cards for the next year</span>`;
-    setBar({ again: true }); $("#again").textContent = "Change my pick"; refit();
+    setBar({ again: true, next: true }); $("#again").textContent = "Change my pick"; refit();
     const fmtP = (v) => (Math.round(v * 10) / 10) + "%";
     const cards = [...g.querySelectorAll(".card")], step = S.calm ? 0 : 110;
     cards.forEach((c, k) => setTimeout(() => { c.classList.add("shown"); const p = c.querySelector(".pct"); if (p) countUp(p, Math.round(+p.dataset.p * 10), 900, (v) => fmtP(v / 10)); }, 200 + k * step));
@@ -885,7 +886,7 @@
     ultScreen(`<header class="screen-head"><button class="btn ghost" data-u="${lastRun() ? "results" : "done"}">← Back</button><h2 class="screen-title">Who you match with</h2><span class="screen-sub">Save one song picks</span></header>
       <div class="match-stats" id="crowd"></div><ol class="match-list" id="matchList"><li class="empty">Comparing your picks…</li></ol>
       <p class="match-note">${S.name ? `Other players see you as <b>${esc(S.name)}</b>.` : "Add your name on Your results (or in Settings) so other players can see who they match with."}</p>
-      <div class="ult-actions"><button class="btn ghost" data-u="results">Your results</button><button class="btn ghost" data-u="menu">Main menu</button></div>`);
+      <div class="ult-actions"><button class="btn ghost" data-u="menu">Main menu</button></div>`); // "← Back" at the top already returns to your results
     const mine = Object.fromEntries(ULT_YEARS().map((y) => [y, pickedSong(y)]).filter(([, s]) => s).map(([y, s]) => [y, s.id]));
     const [all, m] = await Promise.all([fetch("/api/votes").then((r) => r.json()).catch(() => null), fetch("/api/matches?voter=" + encodeURIComponent(VID())).then((r) => r.json()).catch(() => null)]);
     if (S.phase !== "matches") return;
@@ -1044,7 +1045,7 @@
         <div class="stat"><b>${top}</b><small>Picked the crowd favourite</small></div>
         <div class="stat"><b>${avg}%</b><small>Average share of your picks</small></div>
       </div>
-      <section class="panel"><h3>Your picks</h3>${rows.map((r) => `<button class="missrow" data-sy="${r.y}"><span class="mr-t">${esc(r.so.title)}<small>${esc(r.so.anime)} · ${L(r.y)}</small></span><span class="mr-n">${r.pct}% of ${r.total} players<b>#${r.rank} most saved</b></span></button>`).join("")}</section>`;
+      <section class="panel"><h3>Your picks</h3>${rows.map((r) => `<button class="missrow" data-sy="${r.y}"><span class="mr-t">${esc(r.so.title)}<small>${esc(r.so.anime)} · ${L(r.y)}</small></span><span class="mr-n">${r.total ? `${r.pct}% of ${r.total} ${r.total === 1 ? "player" : "players"}<b>#${r.rank} most saved</b>` : "No votes yet"}</span></button>`).join("")}</section>`;
   }
 
   function countUp(el, to, ms, f) {
@@ -1056,7 +1057,7 @@
   function updateBar() {
     const ys = YRS(), k = ys.indexOf(S.year);
     $("#prev").style.visibility = k > 0 ? "visible" : "hidden";
-    $("#next").textContent = k < ys.length - 1 ? "Next year →" : "All years";
+    $("#next").innerHTML = k < ys.length - 1 ? `Next <span class="long">year </span>→` : SAVE() ? "Finish →" : "All years"; // phones show the short label
     $("#mute").textContent = S.muted ? "Unmute" : "Mute";
     const v = $("#vol"); v.value = Math.round(S.vol * 100); v.style.setProperty("--p", v.value + "%");
     v.parentElement.classList.toggle("muted", S.muted);
@@ -1105,13 +1106,18 @@
   $("#lock").addEventListener("click", () => (S.phase === "pick" ? savePick() : lock()));
   $("#startBtn").addEventListener("click", () => { boostAudio(1); listen(); }); // set up the levelling player during the click so the browser allows it // set up the louder player during the click so the browser allows it
   document.addEventListener("pointerdown", wakeAudio);
-  $("#game").addEventListener("click", skipClip);
-  $("#game").addEventListener("click", (e) => { // results of "Save one song": a click outside the cards goes on to the next year
-    if (S.phase !== "votes" || e.target.closest(".card, button, a, input")) return;
+  // "Click anywhere" means anywhere: the empty edges and the space under the cards count too, not only the game area itself
+  const outside = (e) => !e.target.closest("button, a, input, select, label, #bar, #modal, #ytbox, .toast");
+  document.addEventListener("click", (e) => { if (!$("#game").hidden && outside(e)) skipClip(); });
+  function nextFromVotes() { // after a year's votes: the next year, or Ultimate Last One once every year is saved
     const ys = YRS(), k = ys.indexOf(S.year);
     if (k < ys.length - 1) return openOrResults(ys[k + 1]);
     if (allPicked()) return renderDone(true); // the last year is done: Ultimate Last One unlocks
     const miss = ys.filter((y) => !pickedSong(y)); toast(`Save a song for ${miss.length} more ${miss.length === 1 ? "year" : "years"} to unlock Ultimate Last One`); openOrResults(miss[0]);
+  }
+  document.addEventListener("click", (e) => { // results of "Save one song": a click outside the cards goes on to the next year (and so does the Next year button)
+    if (S.phase !== "votes" || $("#game").hidden || e.target.closest(".card") || !outside(e)) return;
+    nextFromVotes();
   });
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") { e.preventDefault(); if (!$("#modal").hidden) return closeModal(); if (inGame()) return pauseMenu(); if (!$("#menu").hidden || !$("#stats").hidden || !$("#ult").hidden) return renderTitle(); return; }
@@ -1125,7 +1131,7 @@
   $("#again").addEventListener("click", () => openYear(S.year));
   $("#again").dataset.t0 = $("#again").textContent;
   $("#prev").addEventListener("click", () => { const ys = YRS(), k = ys.indexOf(S.year); if (k > 0) openOrResults(ys[k - 1]); }); // a year you finished opens on its results
-  $("#next").addEventListener("click", () => { const ys = YRS(), k = ys.indexOf(S.year); k < ys.length - 1 ? (SAVE() ? openOrResults : openYear)(ys[k + 1]) : renderMenu(); });
+  $("#next").addEventListener("click", () => { if (SAVE()) return nextFromVotes(); const ys = YRS(), k = ys.indexOf(S.year); k < ys.length - 1 ? openYear(ys[k + 1]) : renderMenu(); });
   $("#vol").addEventListener("input", (e) => {
     S.vol = e.target.value / 100; store.set("aos-vol", S.vol); const sv = $("#setVol"); if (sv && sv !== e.target) sv.value = e.target.value;
     if (S.muted && S.vol > 0) { S.muted = false; store.set("aos-muted", false); audio.muted = false; }

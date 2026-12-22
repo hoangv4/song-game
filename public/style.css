@@ -375,7 +375,7 @@ button.yb { cursor: pointer; } button.yb:hover { background: rgba(124, 200, 255,
 .grid.picking .savebtn, .duel .savebtn { display: inline-flex; }
 .grid.picking .card { cursor: default; }
 .tapnext { display: block; margin-top: 6px; font-size: 13px; opacity: .7; letter-spacing: .04em; }
-#game:has(.grid.votes) { cursor: pointer; }
+#game:has(.grid.votes), body:has(#game:not([hidden]) .grid.votes) { cursor: pointer; }
 #game:has(.grid.votes) .card { cursor: default; }
 
 /* ---------- Ultimate Last One ---------- */
@@ -699,3 +699,10 @@ body.calm .logo-sheen { opacity: 0; } body.calm .logo-sheen::before { animation:
 /* sparkles: small elements animated by the graphics card (app.js builds them) */
 #sparks { overflow: hidden; }
 #sparks i { position: absolute; left: 0; top: 0; background: var(--spark) center / 100% 100% no-repeat; will-change: transform, opacity; }
+
+/* phones: the bottom bar stays on one or two rows (short labels, and the phone's own volume buttons instead of the slider) */
+@media (max-width: 600px) {
+  .bar .long { display: none; }
+  .bar #vol { display: none; }
+  .bar { gap: 6px; }
+}
