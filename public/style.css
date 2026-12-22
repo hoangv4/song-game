@@ -203,7 +203,7 @@ body.calm .logo-main { animation: none; background-position: 40% 0; }
 /* listening card: the names size with the card (cqi = 1% of its width), so a small window gets a smaller name instead of a tall name box */
 .grid.solo:not(.ranking):not(.reveal-mode) .card.current { container-type: inline-size; }
 .grid.solo:not(.ranking):not(.reveal-mode) .card.current .meta b { font-size: clamp(24px, 10cqi, 52px); }
-.grid.solo:not(.ranking):not(.reveal-mode) .card.current .meta :is(span, small) { font-size: clamp(16px, 5.8cqi, 30px); }
+.grid.solo:not(.ranking):not(.reveal-mode) .card.current .meta :is(span, small) { font-size: var(--fit, clamp(16px, 5.8cqi, 30px)); }
 .grid.solo:not(.ranking):not(.reveal-mode) .card.current .bar-prog { height: 10px; }
 .grid.solo:not(.ranking):not(.reveal-mode) .card.current .fallback { font-size: clamp(24px, 3vw, 44px); }
 .grid.solo.ranking .card { animation: cardIn .6s var(--ease) both; animation-delay: calc(var(--k, 0) * 45ms); }
@@ -238,6 +238,9 @@ body.calm .logo-main { animation: none; background-position: 40% 0; }
 #vol::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%; background: #e8f6ff; border: 0; margin-top: -6px; box-shadow: 0 0 10px var(--accent); }
 #vol::-moz-range-thumb { width: 16px; height: 16px; border-radius: 50%; background: #e8f6ff; border: 0; }
 .vol.muted #vol { opacity: .45; }
+.ult-vol { position: fixed; right: max(16px, env(safe-area-inset-right)); bottom: calc(14px + env(safe-area-inset-bottom)); z-index: 6; padding: 6px 10px 6px 6px; border-radius: 999px; background: rgba(4, 12, 22, .72); border: 1px solid var(--line); backdrop-filter: blur(8px); }
+.ult-vol[hidden] { display: none; }
+body.ultvol #ult { padding-bottom: 64px; }
 
 /* ---------- pop-up panels ---------- */
 .modal { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; padding: 20px; background: rgba(2, 8, 16, .66); backdrop-filter: blur(8px); animation: fadeIn .25s ease both; }

@@ -323,7 +323,7 @@
     g.style.removeProperty("--solo-meta");
     const each = (f) => { for (const c of g.querySelectorAll(".card")) { const was = c.classList.contains("current"); if (!was) c.classList.add("current", "measuring"); f(c); if (!was) c.classList.remove("current", "measuring"); } };
     // artist and anime stay on one line: a long name gets slightly smaller text (down to 72%) instead of a second line, so the name box stays short
-    const oneLine = (c) => { for (const t of c.querySelectorAll(".meta span, .meta small")) { t.style.fontSize = ""; const base = parseFloat(getComputedStyle(t).fontSize); let f = base; while (t.scrollWidth > t.clientWidth + 1 && f > base * 0.72) { f -= 1; t.style.fontSize = f + "px"; } } };
+    const oneLine = (c) => { for (const t of c.querySelectorAll(".meta span, .meta small")) { t.style.removeProperty("--fit"); const base = parseFloat(getComputedStyle(t).fontSize); let f = base; while (t.scrollWidth > t.clientWidth + 1 && f > base * 0.72) { f -= 1; t.style.setProperty("--fit", f + "px"); } } }; // --fit is read only by the listening card (style.css), so the picking and results cards keep their own sizes
     let w = Infinity, h = 0;
     each((c) => (w = Math.min(w, best(c))));
     set(w); each(oneLine); each((c) => (h = Math.max(h, c.querySelector(".meta").offsetHeight))); // and the same height: every name box as tall as the tallest one
@@ -361,7 +361,8 @@
   if (VT) document.documentElement.classList.add("vt");
   let shown = null;
   function show(view) { // switch screens; a short crossfade where the browser supports it
-    const swap = () => { for (const v of ["title", "menu", "stats", "game", "ult"]) $("#" + v).hidden = view !== v; $("#bar").hidden = view !== "game"; document.body.classList.toggle("nobar", view !== "game"); scrollTo(0, 0); if (view === "game") fit(); else fitPage(); };
+    const swap = () => { for (const v of ["title", "menu", "stats", "game", "ult"]) $("#" + v).hidden = view !== v; $("#bar").hidden = view !== "game"; document.body.classList.toggle("nobar", view !== "game");
+      const vb = document.querySelector(".vol"), uv = $("#ultVol"); uv.hidden = view !== "ult"; document.body.classList.toggle("ultvol", view === "ult"); (view === "ult" ? uv : $("#bar")).append(vb); /* the same volume control, shown on Ultimate Last One too */ scrollTo(0, 0); if (view === "game") fit(); else fitPage(); };
     const from = shown; shown = view;
     if (!VT || S.calm || from === view || !from) return swap();
     try { document.startViewTransition(() => { swap(); fit(); }); } catch { swap(); }
