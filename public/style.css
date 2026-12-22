@@ -621,3 +621,21 @@ body { padding: 16px max(var(--m), env(safe-area-inset-left)) 88px; }
 .pod { animation-duration: .35s; } .pod.first { animation-delay: .03s; } .pod.silver { animation-delay: .06s; } .pod.bronze { animation-delay: .09s; }
 .match-list li { animation-duration: .3s; }
 .match-list li:nth-child(n) { animation-delay: 0s; }
+
+/* ---------- card grid on any screen size ----------
+   The pick and results cards size their text and buttons from the card's own width (cqi = 1% of the card),
+   so a short or small window gives smaller text instead of squashed cards. */
+.grid.ranking .card, .grid.reveal-mode .card { container-type: inline-size; }
+.grid.ranking .meta, .grid.reveal-mode .meta { min-height: 0; padding: clamp(6px, 5cqi, 12px) clamp(6px, 5cqi, 12px) clamp(8px, 6cqi, 14px); }
+.grid.ranking .meta b, .grid.reveal-mode .meta b { font-size: clamp(13px, 11cqi, 30px); }
+.grid.ranking .meta span, .grid.reveal-mode .meta span { font-size: clamp(11px, 7.5cqi, 20px); }
+.grid.ranking .meta small, .grid.reveal-mode .meta small { font-size: clamp(11px, 7cqi, 19px); }
+.grid.ranking .meta .warn, .grid.reveal-mode .meta .warn { font-size: clamp(10px, 6cqi, 13px) !important; }
+.grid.ranking .savebtn, .grid.reveal-mode .savebtn { left: clamp(4px, 4cqi, 10px); bottom: clamp(4px, 4cqi, 10px); height: clamp(28px, 22cqi, 52px); padding: 0 clamp(8px, 7cqi, 18px); font-size: clamp(12px, 8cqi, 18px); }
+.grid.ranking .play, .grid.reveal-mode .play { right: clamp(4px, 4cqi, 10px); bottom: clamp(4px, 4cqi, 10px); width: clamp(28px, 22cqi, 52px); height: clamp(28px, 22cqi, 52px); }
+.grid.votes .pct { font-size: clamp(22px, 26cqi, 64px); }
+
+/* big monitors (1440p, 4K at 100% scaling): enlarge the whole page so it looks like it does on a 1080p screen
+   instead of tiny menus next to giant cards */
+@media (min-width: 2200px) and (min-height: 1150px) { html { zoom: 1.3; } }
+@media (min-width: 3000px) and (min-height: 1600px) { html { zoom: 1.8; } }

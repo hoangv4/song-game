@@ -296,14 +296,15 @@
   function fit() {
     const g = $("#grid"); if (!g || $("#game").hidden) return;
     const solo = g.classList.contains("solo") && !g.classList.contains("ranking") && !g.classList.contains("reveal-mode");
-    let avail = innerHeight - (g.getBoundingClientRect().top + scrollY) - Math.max($("#bar").offsetHeight || 0, 84) - 6;
+    const z = parseFloat(getComputedStyle(document.documentElement).zoom) || 1; // big monitors enlarge the page (style.css); window sizes are in screen pixels, card sizes in page pixels
+    let avail = (innerHeight - (g.getBoundingClientRect().top + scrollY)) / z - Math.max($("#bar").offsetHeight || 0, 84) - 6;
     const el = solo ? g.querySelector(".card.current") : g; if (!el) return;
     if (solo) { g.style.width = ""; avail = avail * 0.8; } // listening card: a bit smaller than the full screen; drop any width left over from a results screen
     if (!solo && getComputedStyle(g).gridTemplateColumns.split(" ").length < 3) { g.style.width = ""; return; } // phones: scroll instead of tiny cards
     const set = solo ? (w) => g.style.setProperty("--solo-w", w + "px") : (w) => (g.style.width = w + "px");
     // binary search for the widest size whose height still fits (text re-wraps as width changes, so measure, don't guess)
     const best = (el) => {
-      let lo = solo ? 180 : 360, hi = solo ? Math.min(innerWidth * 0.94, 900) : g.parentElement.clientWidth;
+      let lo = solo ? 180 : 360, hi = solo ? Math.min((innerWidth / z) * 0.94, 900) : g.parentElement.clientWidth;
       set(hi); if (el.offsetHeight <= avail) return hi;
       for (let k = 0; k < 9 && hi - lo > 4; k++) { const m = (lo + hi) / 2; set(m); if (el.offsetHeight <= avail) lo = m; else hi = m; }
       return lo;
