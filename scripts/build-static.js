@@ -41,6 +41,7 @@ for (const y of AOS.allYears) for (const s of AOS.list(y)) {
 fs.mkdirSync(OUT, { recursive: true });
 for (const f of ["app.js", "style.css", "songs.js", "links.js", "logo.webp", "og.png"]) fs.copyFileSync(path.join(ROOT, "public", f), path.join(OUT, f));
 fs.copyFileSync(path.join(ROOT, "static", "static-api.js"), path.join(OUT, "static-api.js"));
+fs.cpSync(path.join(ROOT, "public", "fonts"), path.join(OUT, "fonts"), { recursive: true }); // the fonts, served with the site
 if (!fs.existsSync(path.join(OUT, "config.js"))) fs.copyFileSync(path.join(ROOT, "static", "config.example.js"), path.join(OUT, "config.js")); // never overwrite your keys
 const html = fs.readFileSync(path.join(ROOT, "public", "index.html"), "utf8")
   .replace(/<script src="songs\.js"><\/script>/, '<script src="songs.js"></script>\n<script src="config.js"></script>\n<script src="game-data.js"></script>\n<script src="static-api.js"></script>');
