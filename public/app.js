@@ -529,7 +529,7 @@
     try {
       const list = await yearSongs(year);
       await Promise.all(list.map(async (s) => {
-        if (!s.checked) { const hit = await lookup(s); s.checked = true;
+        if (!(s.checked && (s.preview || s.yt))) { const hit = await lookup(s); s.checked = true;
           if (hit) { s.preview = hit.preview; s.art = s.cover || hit.art; s.yt = hit.yt || s.yt; if (s.yt && !s.preview && !s.start) s.start = 12; } }
         const src = s.cover || s.art; if (src) { const im = new Image(); im.referrerPolicy = "no-referrer"; im.src = src; im.decode && im.decode().catch(() => {}); }
       }));
@@ -545,7 +545,7 @@
     $("#grid").className = "grid" + (isSolo(year) ? " solo" : ""); $("#grid").style.width = ""; $("#grid").innerHTML = S.songs.map(cardHTML).join(""); refit();
     let done = 0;
     await Promise.all(S.songs.map(async (s, i) => {
-      const hit = s.checked ? null : await lookup(s); if (S.year !== year) return; // songs got ready in the background (warmYear) skip the wait
+      const hit = s.checked && (s.preview || s.yt) ? null : await lookup(s); if (S.year !== year) return; // songs got ready in the background (warmYear) skip the wait; a song not found before is looked up again
       const was = s.art; s.checked = true; ++done;
       if (hit) { s.preview = hit.preview; s.art = s.cover || hit.art; s.yt = hit.yt || s.yt; if (s.yt && !s.preview && !s.start) s.start = 12; }
       if (S.phase !== "loading") return; // already moved on: leave the cards alone
