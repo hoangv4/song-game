@@ -552,6 +552,9 @@
     await Promise.race([Promise.all(S.songs.map(measureLoudness)), sleep(8000)]); // measured once per song, then remembered
     if (S.year !== year) return;
     preloadYT(S.songs[0]);
+    if (isSolo(year)) document.fonts.ready.then(() => { // size the listening card now, while waiting for Start, instead of in the moment the first song appears
+      if (S.year !== year || S.phase !== "ready" || document.querySelector("#grid .card.current")) return;
+      const c = document.querySelector("#grid .card"); if (!c) return; c.classList.add("current", "measuring"); fit(); c.classList.remove("current", "measuring"); });
     S.phase = "ready"; $("#hint").textContent = isSolo(year) ? `Press start. You will hear each opening for ${S.clipMs / 1000} seconds, one at a time.` : `Press start. Each opening plays for ${S.clipMs / 1000} seconds, then you rank them.`;
     if (SAVE()) $("#hint").textContent = `Press start. You will hear each ${W(1)} for ${S.clipMs / 1000} seconds, then save your favourite.`;
     setBar({ skip: false }); $("#start").hidden = false;
@@ -1135,28 +1138,35 @@
 
   // ---------- effects: background sparkles and confetti ----------
   (function sparks() {
-    const cv = $("#sparks"), cx = cv.getContext("2d"); let W, H, dpr, pts = [];
-    const size = () => { dpr = Math.min(devicePixelRatio || 1, 2); W = cv.width = innerWidth * dpr; H = cv.height = innerHeight * dpr; };
-    size(); addEventListener("resize", size);
+    // Background sparkles: the same 70 soft dots drifting up and twinkling, but each one is a tiny element moved by the
+    // graphics card (transform and opacity animations), instead of a full-screen canvas redrawn 30 times a second.
+    const box = $("#sparks"); let pts = [];
     for (let i = 0; i < 70; i++) pts.push({ x: Math.random(), y: Math.random(), r: Math.random() * 1.6 + .4, v: Math.random() * .00025 + .00008, ph: Math.random() * 6.28, dx: (Math.random() - .5) * .0001 });
     const spr = document.createElement("canvas"), R0 = 32; spr.width = spr.height = R0 * 2; // one soft dot, drawn once
     { const g = spr.getContext("2d"), gr = g.createRadialGradient(R0, R0, 0, R0, R0, R0);
       gr.addColorStop(0, "rgba(235,247,255,1)"); gr.addColorStop(.1, "rgba(190,228,255,.95)"); gr.addColorStop(.25, "rgba(124,200,255,.4)"); gr.addColorStop(.5, "rgba(124,200,255,.1)"); gr.addColorStop(1, "rgba(124,200,255,0)");
       g.fillStyle = gr; g.fillRect(0, 0, R0 * 2, R0 * 2); }
-    let last = 0;
-    const frame = (t) => {
-      requestAnimationFrame(frame);
-      if (S.calm || document.hidden || t - last < 33) return; // 30 fps is plenty for slow sparkles
-      const dt = last ? Math.min(3, (t - last) / 16.7) : 1; last = t;
-      cx.clearRect(0, 0, W, H);
-      for (const p of pts) {
-        p.y -= p.v * dt; p.x += p.dx * dt; if (p.y < -.02) { p.y = 1.02; p.x = Math.random(); }
-        cx.globalAlpha = .25 + .55 * (0.5 + 0.5 * Math.sin(t / 900 + p.ph));
-        const s = (p.r * 2 + 16) * dpr; cx.drawImage(spr, p.x * W - s / 2, p.y * H - s / 2, s, s);
-      }
-      cx.globalAlpha = 1;
+    box.style.setProperty("--spark", `url(${spr.toDataURL()})`);
+    const T = 2 * Math.PI * 900, glow = []; // twinkle: opacity .25 + .55 * (0.5 + 0.5 * sin(t / 900 + phase))
+    for (let i = 0; i <= 24; i++) glow.push({ opacity: .25 + .55 * (0.5 + 0.5 * Math.sin((i / 24) * 2 * Math.PI)) });
+    let anims = [], built = "";
+    const build = () => {
+      const z = htmlZoom(), W = innerWidth / z, H = innerHeight / z, key = W + "x" + H; // page pixels (big monitors enlarge the page)
+      if (key === built) return; built = key;
+      const now = document.timeline.currentTime || 0, at = anims.map((a) => a.currentTime); // keep every dot where it is when the window changes size
+      anims.forEach((a) => a.cancel()); anims = []; box.textContent = "";
+      pts.forEach((p, k) => {
+        const d = document.createElement("i"), sz = (p.r * 2 + 16) / z; d.style.cssText = `width:${sz}px;height:${sz}px;margin:${-sz / 2}px 0 0 ${-sz / 2}px`; box.append(d);
+        const D = (1.04 / p.v) * 16.7, f0 = (1.02 - p.y) / 1.04, dr = p.dx * (D / 16.7) * W; // one trip up the screen at the old per-frame speed
+        const x0 = p.x * W - f0 * dr, x1 = x0 + dr; // starts at its random spot, like before
+        const m = d.animate([{ transform: `translate(${x0}px, ${1.02 * H}px)` }, { transform: `translate(${x1}px, ${-0.02 * H}px)` }], { duration: D, iterations: Infinity });
+        m.currentTime = at[2 * k] != null ? at[2 * k] : f0 * D;
+        const t = d.animate(glow, { duration: T, iterations: Infinity });
+        t.currentTime = at[2 * k + 1] != null ? at[2 * k + 1] : (p.ph * 900 + now) % T;
+        anims.push(m, t);
+      });
     };
-    requestAnimationFrame(frame);
+    build(); addEventListener("resize", build);
   })();
   function confetti(n) {
     if (S.calm) return;

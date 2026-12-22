@@ -683,11 +683,19 @@ body.nobar { padding-bottom: 16px; }
 .logo-img { position: relative; display: block; width: min(92vw, 1000px, calc(100dvh / var(--hz, 1) * .27 * 2.463)); margin-bottom: 0; }
 /* the glow sits on the picture alone: it is drawn once and kept, while only the shine moves (a glow around the moving shine had to be redrawn every frame) */
 .logo-img img { display: block; width: 100%; height: auto; filter: drop-shadow(0 6px 30px rgba(80, 170, 255, .35)); }
-.logo-sheen { position: absolute; inset: 0; pointer-events: none;
-  background: linear-gradient(100deg, transparent 38%, rgba(255, 255, 255, .55) 48%, rgba(255, 255, 255, .8) 50%, rgba(255, 255, 255, .55) 52%, transparent 62%); background-size: 250% 100%; animation: shimmer 7s linear infinite;
+.logo-sheen { position: absolute; inset: 0; pointer-events: none; overflow: hidden;
   -webkit-mask: url(logo.webp) center / 100% 100% no-repeat; mask: url(logo.webp) center / 100% 100% no-repeat; }
 .logo-img::after { content: ""; position: absolute; left: 0; right: 0; top: 100%; height: 34%; pointer-events: none; transform: scaleY(-1); opacity: .12; filter: blur(1px);
   background: url(logo.webp) center bottom / 100% auto no-repeat;
   -webkit-mask-image: linear-gradient(to top, #000 0%, transparent 55%); mask-image: linear-gradient(to top, #000 0%, transparent 55%); }
-body.calm .logo-sheen { animation: none; opacity: 0; }
-@media (prefers-reduced-motion: reduce) { .logo-sheen { animation: none !important; opacity: 0; } }
+/* the shine band slides across with a transform (moved by the graphics card, no repainting); same path and timing as before */
+.logo-sheen::before { content: ""; position: absolute; top: 0; bottom: 0; left: 0; width: 250%; will-change: transform;
+  background: linear-gradient(100deg, transparent 38%, rgba(255, 255, 255, .55) 48%, rgba(255, 255, 255, .8) 50%, rgba(255, 255, 255, .55) 52%, transparent 62%);
+  animation: sheen 7s linear infinite; }
+@keyframes sheen { from { transform: translateX(-150%); } to { transform: translateX(150%); } }
+body.calm .logo-sheen { opacity: 0; } body.calm .logo-sheen::before { animation: none; }
+@media (prefers-reduced-motion: reduce) { .logo-sheen { opacity: 0; } .logo-sheen::before { animation: none !important; } }
+
+/* sparkles: small elements animated by the graphics card (app.js builds them) */
+#sparks { overflow: hidden; }
+#sparks i { position: absolute; left: 0; top: 0; background: var(--spark) center / 100% 100% no-repeat; will-change: transform, opacity; }
