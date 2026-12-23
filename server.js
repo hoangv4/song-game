@@ -196,6 +196,12 @@ function pick(year, st = loadStats()) {
   for (const k of sorted.slice(10).filter((s) => s.keep)) { const i = top.map((s) => !!s.keep).lastIndexOf(false); if (i < 0) break; top.splice(i, 1); top.push(k); } // songs marked keep (they have votes) stay in; the lowest unmarked song makes room
   return top;
 }
+function pick12(year, st = loadStats()) { // the 12-song game: the same 10 plus the next two by streams
+  const top = pick(year, st), all = AOS.list(year);
+  if (year < 10000 || !all.every((s) => st[s.id] && st[s.id].asOf)) return all.slice(0, 12);
+  const tot = (s) => { const x = st[s.id] || {}; return (num(x.youtube && x.youtube.views) || 0) + (num(x.spotify && x.spotify.streams) || 0); };
+  return top.concat(all.filter((s) => !top.includes(s)).sort((a, b) => tot(b) - tot(a)).slice(0, 2));
+}
 function totalsFor(year) {
   const st = loadStats();
   const rows = pick(year, st).map((s) => {
@@ -256,7 +262,7 @@ const server = http.createServer(async (req, res) => {
   try {
     if (u.pathname === "/api/years") {
       const keys = !!process.env.YOUTUBE_API_KEY;
-      return json(res, 200, { demo: DEMO, help: !DEMO && !keys ? "To fill in the stream numbers, add a free YouTube API key to a .env file and restart (see README)." : "", fetching: [...fetching.keys()], progress: Object.fromEntries(fetching), years: (u.searchParams.get("mode") === "songs" ? AOS.songYears : u.searchParams.get("mode") === "endings" ? AOS.edYears || [] : AOS.years).map((y) => { const ids = pick(y).map((x) => x.id); return { year: y, ready: totalsFor(y).ready, count: ids.length, ids }; }) }); // song-mode years are stored as 10000 + year
+      return json(res, 200, { demo: DEMO, help: !DEMO && !keys ? "To fill in the stream numbers, add a free YouTube API key to a .env file and restart (see README)." : "", fetching: [...fetching.keys()], progress: Object.fromEntries(fetching), years: (u.searchParams.get("mode") === "songs" ? AOS.songYears : u.searchParams.get("mode") === "endings" ? AOS.edYears || [] : AOS.years).map((y) => { const ids = pick(y).map((x) => x.id); return { year: y, ready: totalsFor(y).ready, count: ids.length, ids, ids12: pick12(y).map((x) => x.id) }; }) }); // song-mode years are stored as 10000 + year
     }
     // ---- "Save one song" votes ----
     if (u.pathname === "/api/vote" && req.method === "POST") {

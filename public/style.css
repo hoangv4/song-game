@@ -134,6 +134,8 @@ body.calm .logo-main { animation: none; background-position: 40% 0; }
 .grid { display: grid; gap: 16px; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 1fr; align-items: stretch; }
 @media (min-width: 720px) { .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (min-width: 1100px) { .grid { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+@media (min-width: 720px) { .grid.twelve { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (min-width: 1100px) { .grid.twelve { grid-template-columns: repeat(6, minmax(0, 1fr)); } } /* 12 songs: two rows of six */
 .grid.ranking, .grid.reveal-mode { gap: 14px; margin: 0 auto; } /* width set by fit() in app.js so everything fits on one screen */
 .card { display: flex; flex-direction: column; gap: 8px; height: 100%; transition: opacity .25s, transform .3s var(--ease); }
 .grid.listening .card:not(.active) { opacity: .35; }
@@ -365,6 +367,7 @@ button.yb { cursor: pointer; } button.yb:hover { background: rgba(124, 200, 255,
 /* "Save one song": openings or endings */
 .kind-switch { display: inline-flex; gap: 4px; padding: 3px; border-radius: 999px; background: rgba(255, 255, 255, .04); border: 1px solid var(--line); position: relative; z-index: 3; }
 .kind-switch[hidden] { display: none; }
+.switch-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
 .kind-switch button { border: 0; background: transparent; color: var(--dim); font-family: var(--display); font-size: 18px; letter-spacing: .12em; padding: 8px 22px 6px; border-radius: 999px; cursor: pointer; transition: background .25s, color .25s; }
 .kind-switch button.on { background: rgba(255, 215, 94, .16); color: #ffd75e; box-shadow: inset 0 0 0 1px rgba(255, 215, 94, .45); }
 .kind-switch button:not(.on):hover { color: var(--fg); }

@@ -24,7 +24,8 @@ const yearsOf = (list) => list.map((y) => {
   const sorted = y >= 10000 && counted ? all.slice().sort((a, b) => tot(b.id) - tot(a.id)) : all, top = sorted.slice(0, 10);
   if (y >= 10000 && counted) for (const k of sorted.slice(10).filter((s) => s.keep)) { const i = top.map((s) => !!s.keep).lastIndexOf(false); if (i < 0) break; top.splice(i, 1); top.push(k); } // songs marked keep (they have votes) stay in; the lowest unmarked song makes room
   const ids = top.map((s) => s.id);
-  return { year: y, ready: ids.length >= 3 && ids.every((id) => tot(id) > 0), count: ids.length, ids };
+  const ids12 = y >= 10000 && counted ? ids.concat(sorted.filter((s) => !ids.includes(s.id)).slice(0, 2).map((s) => s.id)) : all.slice(0, 12).map((s) => s.id); // the 12-song game: the same 10 plus the next two
+  return { year: y, ready: ids.length >= 3 && ids.every((id) => tot(id) > 0), count: ids.length, ids, ids12 };
 });
 const years = { anime: yearsOf(AOS.years), songs: yearsOf(AOS.songYears || []), endings: yearsOf(AOS.edYears || []) };
 

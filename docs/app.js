@@ -4,8 +4,10 @@
   const SONGY = () => S.mode === "songs" || S.mode === "save"; // both use the 10 most streamed songs per year
   const ED = () => S.mode === "save" && S.kind === "ed"; // "Save one song" endings (separate picks, votes and Ultimate)
   const YRS = () => (ED() ? AOS.edYears || [] : SONGY() && AOS.songYears && AOS.songYears.length ? AOS.songYears : AOS.years); // years of the current game mode
-  const KK = (k) => k + (ED() ? "-ed" : ""); // storage key of the current kind
-  const VID = () => S.voter + (ED() ? "-ed" : ""); // endings vote under their own player id, so matches and Ultimate stay separate
+  const N = () => (SAVE() && S.count === 12 ? 12 : 10); // songs per year: "Save one song" can be played with 10 or 12
+  const NK = () => (N() === 12 ? "-12" : ""); // the 12-song game keeps its own picks, Ultimate and votes
+  const KK = (k) => k + (ED() ? "-ed" : "") + NK(); // storage key of the current kind
+  const VID = () => S.voter + (ED() ? "-ed" : "") + NK(); // endings (and the 12-song game) vote under their own player id, so matches and Ultimate stay separate
   const W = (one) => (ED() ? (one ? "ending" : "endings") : one ? "opening" : "openings");
   const L = (y) => (AOS.label ? AOS.label(y) : y); // song-mode years are stored as 10000 + year
   const isSolo = (y) => SOLO_YEARS === "all" || SOLO_YEARS.has(y);
@@ -16,7 +18,7 @@
     set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} },
   };
 
-  const S = { year: null, songs: [], phase: "menu", token: 0, playing: -1, muted: store.get("aos-muted", false), vol: store.get("aos-vol", 0.45), scores: store.get("aos-rank-scores", {}), history: store.get("aos-history", {}), mode: "save" /* the other two modes are not finished yet */, plays: store.get("aos-plays", {}), kind: store.get("aos-kind", "op") === "ed" ? "ed" : "op", picks: {}, voter: store.get("aos-voter", null), name: store.get("aos-name", ""),
+  const S = { year: null, songs: [], phase: "menu", token: 0, playing: -1, muted: store.get("aos-muted", false), vol: store.get("aos-vol", 0.45), scores: store.get("aos-rank-scores", {}), history: store.get("aos-history", {}), mode: "save" /* the other two modes are not finished yet */, plays: store.get("aos-plays", {}), kind: store.get("aos-kind", "op") === "ed" ? "ed" : "op", count: store.get("aos-count", 10) === 12 ? 12 : 10, picks: {}, voter: store.get("aos-voter", null), name: store.get("aos-name", ""),
     clipMs: store.get("aos-clip", 10000), countdown: store.get("aos-countdown", true), calm: store.get("aos-calm", false), paused: false, info: null };
   if (!S.voter) { S.voter = (crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36) + Math.random().toString(36).slice(2)); store.set("aos-voter", S.voter); } // one vote per year per browser; voting again changes it
   const SAVE = () => S.mode === "save";
@@ -318,7 +320,7 @@
     };
     if (!solo) { set(best(el)); return; }
     // listening card: one size for the whole year, set by the card with the longest names, so the card never grows or shrinks between songs
-    const key = S.year + ":" + innerWidth + "x" + innerHeight;
+    const key = S.year + ":" + S.songs.length + ":" + innerWidth + "x" + innerHeight;
     if (fit.solo && fit.solo.key === key) { set(fit.solo.w); g.style.setProperty("--solo-meta", fit.solo.h + "px"); return; }
     g.style.removeProperty("--solo-meta");
     const each = (f) => { for (const c of g.querySelectorAll(".card")) { const was = c.classList.contains("current"); if (!was) c.classList.add("current", "measuring"); f(c); if (!was) c.classList.remove("current", "measuring"); } };
@@ -370,7 +372,7 @@
   const grade = (sc) => (sc >= 95 ? "S" : sc >= 85 ? "A" : sc >= 70 ? "B" : sc >= 50 ? "C" : "D");
 
   async function fetchYears() {
-    let info = { demo: false, years: YRS().map((y) => ({ year: y, ready: true, count: Math.min(10, AOS.list(y).length) })) };
+    let info = { demo: false, years: YRS().map((y) => ({ year: y, ready: true, count: Math.min(N(), AOS.list(y).length) })) };
     try { const r = await fetch("/api/years?mode=" + (ED() ? "endings" : SONGY() ? "songs" : S.mode)); if (r.ok) info = await r.json(); } catch {}
     if (SAVE()) info.years.forEach((y) => (y.ready = true)); // picking needs no stream numbers
     S.info = info; S.demo = info.demo;
@@ -386,12 +388,13 @@
     const played = SAVE() ? [] : Object.entries(S.scores).filter(([y]) => YRS().includes(+y));
     const avg = played.length ? Math.round(played.reduce((a, [, v]) => a + v, 0) / played.length) : null;
     const tops = played.filter(([, v]) => v >= 95).length;
-    $("#titleStats").innerHTML = SAVE() ? `<div class="stat"><b>${picked.length}/${info.years.length}</b><small>Years picked</small></div><div class="stat"><b>${info.years.length * 10}</b><small>Songs</small></div>` : played.length
+    $("#titleStats").innerHTML = SAVE() ? `<div class="stat"><b>${picked.length}/${info.years.length}</b><small>Years picked</small></div><div class="stat"><b>${info.years.length * N()}</b><small>Songs</small></div>` : played.length
       ? `<div class="stat"><b>${played.length}/${info.years.length}</b><small>Years played</small></div><div class="stat"><b>${avg}</b><small>Average best</small></div><div class="stat"><b>${tops}</b><small>S ranks</small></div>`
       : `<div class="stat"><b>${info.years.length}</b><small>Years</small></div><div class="stat"><b>${info.years.reduce((a, y) => a + y.count, 0)}</b><small>Openings</small></div>`;
     $("#modeSwitch").querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.mode === S.mode));
     const ks = $("#kindSwitch"); if (ks) { ks.hidden = !SAVE() || !(AOS.edYears && AOS.edYears.length); ks.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.kind === S.kind)); }
-    $("#modeNote").textContent = SAVE() ? `Save your favourite of each year's 10 most streamed ${W()}, then see what everyone else picked` : S.mode === "songs" ? "Each year's 10 most streamed anime openings" : "Openings from each year's 10 most popular anime";
+    const cs = $("#countSwitch"); if (cs) { cs.hidden = !SAVE(); cs.querySelectorAll("button").forEach((b) => b.classList.toggle("on", +b.dataset.count === N())); }
+    $("#modeNote").textContent = SAVE() ? `Save your favourite of each year's ${N()} most streamed ${W()}, then see what everyone else picked` : S.mode === "songs" ? "Each year's 10 most streamed anime openings" : "Openings from each year's 10 most popular anime";
     $("#mainMenu [data-act=ult]").hidden = !(SAVE() && allPicked()); $("#mainMenu [data-act=recap]").hidden = !(SAVE() && allPicked());
     const ry = resumeYear(), rb = $("#mainMenu [data-act=resume]");
     rb.hidden = ry == null; if (ry != null) { rb.dataset.y = ry; $("#resumeSub").textContent = `Continue from ${L(ry)}`; }
@@ -487,7 +490,7 @@
   function howPanel(back) {
     if (SAVE()) return openModal(`<h2 id="modalTitle">How to play</h2><p class="sub">Save one song from each year.</p>
       <ol class="steps">
-        <li><b>1</b><span>Pick a year. You hear its 10 most streamed anime ${W()}, ${S.clipMs / 1000} seconds each. Click or press <kbd>Space</kbd> to skip ahead.</span></li>
+        <li><b>1</b><span>Pick a year. You hear its ${N()} most streamed anime ${W()}, ${S.clipMs / 1000} seconds each. Click or press <kbd>Space</kbd> to skip ahead.</span></li>
         <li><b>2</b><span>Press <b>Save</b> on the one song you would keep. Tap ▶ on any card to hear 30 seconds again.</span></li>
         <li><b>3</b><span>See what share of all players saved each song. Press Next year, or click anywhere outside the cards, to go on. You can change your pick later; your vote moves with it.</span></li>
       </ol>`, back);
@@ -520,11 +523,11 @@
     updateBar();
   }
 
-  async function yearSongs(year) { // the 10 songs a year is played with
-    let ids = null; // "Most streamed songs" years: the server says which 10 candidates have the most streams
-    if (year >= 10000) { try { const r = await fetch("/api/years?mode=" + (year < 12000 ? "endings" : "songs")); if (r.ok) ids = ((await r.json()).years.find((y) => y.year === year) || {}).ids; } catch {} }
+  async function yearSongs(year) { // the 10 (or 12) songs a year is played with
+    let ids = null; // "Most streamed songs" years: the server says which candidates have the most streams (ids: top 10, ids12: top 12)
+    if (year >= 10000) { try { const r = await fetch("/api/years?mode=" + (year < 12000 ? "endings" : "songs")); if (r.ok) { const y = (await r.json()).years.find((y) => y.year === year) || {}; ids = (N() === 12 && y.ids12) || y.ids; } } catch {} }
     const all = AOS.list(year), chosen = ids ? ids.map((id) => all.find((x) => x.id === id)).filter(Boolean) : [];
-    return chosen.length >= 3 ? chosen : all.slice(0, 10);
+    return chosen.length >= 3 ? chosen : all.slice(0, N());
   }
   // While you pick and look at the results of one year, the next year gets ready in the background: its clips are found,
   // their volume measured and their covers decoded, so "Loading songs…" and "Levelling the volume…" are over almost at once.
@@ -547,7 +550,7 @@
     S.songs = shuffle(list.slice()); S.songs.forEach((s) => { if (s.cover) s.art = s.cover; }); // cards show the anime's official art
     S.paused = false; closeModal(true); show("game"); setBar({});
     $("#year").textContent = L(year); $("#hint").textContent = "Loading songs…";
-    $("#grid").className = "grid" + (isSolo(year) ? " solo" : ""); $("#grid").style.width = ""; $("#grid").innerHTML = S.songs.map(cardHTML).join(""); refit();
+    $("#grid").className = "grid" + (isSolo(year) ? " solo" : "") + (S.songs.length > 10 ? " twelve" : ""); $("#grid").style.width = ""; $("#grid").innerHTML = S.songs.map(cardHTML).join(""); refit();
     let done = 0;
     await Promise.all(S.songs.map(async (s, i) => {
       const hit = s.checked && (s.preview || s.yt) ? null : await lookup(s); if (S.year !== year) return; // songs got ready in the background (warmYear) skip the wait; a song not found before is looked up again
@@ -639,8 +642,9 @@
   }
   function showVotes(res, pickedId, saved) {
     stopAudio(); S.phase = "votes";
-    const g = $("#grid"); g.className = "grid reveal-mode votes";
-    const counts = res.counts || {}, total = res.total || 0, idx = Object.fromEntries(S.songs.map((s, i) => [s.id, i]));
+    const g = $("#grid"); g.className = "grid reveal-mode votes" + (S.songs.length > 10 ? " twelve" : "");
+    const counts = res.counts || {}, idx = Object.fromEntries(S.songs.map((s, i) => [s.id, i]));
+    const total = S.songs.reduce((a, s) => a + (counts[s.id] || 0), 0); // shares of the players who saved one of these songs (the 10- and 12-song games vote on the same years)
     const order = [...S.songs].sort((a, b) => (counts[b.id] || 0) - (counts[a.id] || 0));
     order.forEach((s, k) => {
       const c = g.querySelector(`.card[data-i="${idx[s.id]}"]`), n = counts[s.id] || 0, pct = total ? (100 * n) / total : 0;
@@ -671,7 +675,7 @@
     S.songs = p.ids.map((id) => byId[id]); S.songs.forEach((x) => { if (x.cover) x.art = x.cover; });
     show("game"); $("#year").textContent = L(year); $("#start").hidden = true; setBar({});
     // results layout from the start (cards stay invisible until they flip in), sized right away, so nothing shows at the wrong size while the votes load
-    $("#grid").className = "grid reveal-mode votes"; $("#grid").innerHTML = S.songs.map(cardHTML).join(""); $("#hint").textContent = "Loading results…"; refit();
+    $("#grid").className = "grid reveal-mode votes" + (S.songs.length > 10 ? " twelve" : ""); $("#grid").innerHTML = S.songs.map(cardHTML).join(""); $("#hint").textContent = "Loading results…"; refit();
     let res = { counts: {}, total: 0 };
     try { const r = await fetch("/api/votes?year=" + year); if (r.ok) res = await r.json(); } catch {}
     if (S.year !== year) return;
@@ -910,7 +914,7 @@
   async function saveEndName(form) {
     const inp = form.querySelector("input"), btn = form.querySelector("button"), n = inp.value.trim().slice(0, 30);
     S.name = n; store.set("aos-name", n); btn.disabled = true; btn.textContent = "Saving…";
-    try { const r = await fetch("/api/name", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ voter: S.voter, name: n }) }); if (!r.ok) throw 0; fetch("/api/name", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ voter: S.voter + "-ed", name: n }) }).catch(() => {}); btn.textContent = n ? "Saved ✓" : "Removed ✓"; }
+    try { const r = await fetch("/api/name", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ voter: S.voter, name: n }) }); if (!r.ok) throw 0; for (const x of ["-ed", "-12", "-ed-12"]) fetch("/api/name", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ voter: S.voter + x, name: n }) }).catch(() => {}); btn.textContent = n ? "Saved ✓" : "Removed ✓"; }
     catch { btn.textContent = "Save name"; toast("Could not save your name right now."); }
     btn.disabled = false; setTimeout(() => { if (btn.isConnected) btn.textContent = "Save name"; }, 2200);
   }
@@ -1079,6 +1083,8 @@
     S.mode = b.dataset.mode; store.set("aos-mode", S.mode); renderTitle(); });
   const kindSw = $("#kindSwitch"); if (kindSw) kindSw.addEventListener("click", (e) => { const b = e.target.closest("[data-kind]"); if (!b || b.dataset.kind === S.kind) return;
     S.kind = b.dataset.kind; store.set("aos-kind", S.kind); S.picks = loadPicks(); renderTitle(); });
+  const countSw = $("#countSwitch"); if (countSw) countSw.addEventListener("click", (e) => { const b = e.target.closest("[data-count]"); if (!b || +b.dataset.count === N()) return;
+    S.count = +b.dataset.count; store.set("aos-count", S.count); S.picks = loadPicks(); warmedYears.clear(); renderTitle(); });
   $("#statsBody").addEventListener("click", (e) => { const b = e.target.closest("[data-sy]"); if (b) (SAVE() ? showPicked : showSaved)(+b.dataset.sy); });
   $("#mainMenu").addEventListener("click", (e) => { const b = e.target.closest("[data-act]"); if (b) mmAct[b.dataset.act](); });
   $("#mainMenu").addEventListener("mouseover", (e) => { const b = e.target.closest(".mm"); if (b) selectMM(mmList().indexOf(b)); }); // count only the buttons that are showing, so the hovered one is the one lit
@@ -1105,7 +1111,7 @@
       else { e.target.dataset.armed = 1; e.target.textContent = "Click again to confirm"; }
     }
   });
-  $("#modalBody").addEventListener("change", (e) => { if (e.target.id === "setName") fetch("/api/name", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ voter: S.voter, name: S.name }) }).catch(() => {}); fetch("/api/name", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ voter: S.voter + "-ed", name: S.name }) }).catch(() => {}); }); // put the new name on earlier picks too
+  $("#modalBody").addEventListener("change", (e) => { if (e.target.id === "setName") fetch("/api/name", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ voter: S.voter, name: S.name }) }).catch(() => {}); for (const x of ["-ed", "-12", "-ed-12"]) fetch("/api/name", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ voter: S.voter + x, name: S.name }) }).catch(() => {}); }); // put the new name on earlier picks too
   $("#modalBody").addEventListener("input", (e) => { if (e.target.id === "setName") { S.name = e.target.value.trim().slice(0, 30); store.set("aos-name", S.name); } if (e.target.id === "setVol") { $("#vol").value = e.target.value; $("#vol").dispatchEvent(new Event("input")); } });
   $("#lock").addEventListener("click", () => (S.phase === "pick" ? savePick() : lock()));
   $("#start").addEventListener("click", () => { if (S.phase !== "ready" || $("#start").hidden) return; boostAudio(1); listen(); }); // a click anywhere on the start screen starts, not only the button; // set up the levelling player during the click so the browser allows it // set up the louder player during the click so the browser allows it

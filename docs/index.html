@@ -46,9 +46,15 @@
       <button data-mode="songs" role="tab" disabled title="Coming soon">Most streamed songs<small>Soon</small></button>
       <button data-mode="anime" role="tab" disabled title="Coming soon">Most popular anime<small>Soon</small></button>
     </div>
-    <div id="kindSwitch" class="kind-switch" role="tablist" aria-label="Openings or endings" hidden>
-      <button data-kind="op" role="tab">Openings</button>
-      <button data-kind="ed" role="tab">Endings</button>
+    <div class="switch-row">
+      <div id="kindSwitch" class="kind-switch" role="tablist" aria-label="Openings or endings" hidden>
+        <button data-kind="op" role="tab">Openings</button>
+        <button data-kind="ed" role="tab">Endings</button>
+      </div>
+      <div id="countSwitch" class="kind-switch" role="tablist" aria-label="Songs per year" hidden>
+        <button data-count="10" role="tab">10 songs</button>
+        <button data-count="12" role="tab">12 songs</button>
+      </div>
     </div>
     <p id="modeNote" class="mode-note"></p>
   </div>

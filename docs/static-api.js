@@ -82,14 +82,14 @@
   }
 
   // ---- /api/vote and /api/votes: "Save one song" ----
-  const voter = (asked) => { const me = local.get("aos-voter", "") || "anon-" + Math.random().toString(36).slice(2, 12); return asked === me + "-ed" ? asked : me; }; // endings use "<id>-ed"
+  const voter = (asked) => { const me = local.get("aos-voter", "") || "anon-" + Math.random().toString(36).slice(2, 12); return ["-ed", "-12", "-ed-12"].some((x) => asked === me + x) ? asked : me; }; // endings use "<id>-ed", the 12-song game "<id>-12" and "<id>-ed-12"
   const name = () => local.get("aos-name", "");
   const tallyFrom = (rows, year) => { const counts = {}; let total = 0; for (const r of rows || []) if (r.year === year) { counts[r.song_id] = +r.n; total += +r.n; } return { year, counts, total }; };
   function localVotes() { return local.get("aos-local-votes", {}); }
   async function vote(body) {
     const { year, id, ids } = body;
     if (!songOf(year, id)) return ok({ error: "unknown song" }, 400);
-    if (DB) return ok(tallyFrom(await rpc("cast_vote", { p_year: year, p_voter: voter(body.voter), p_song: id, p_name: name(), p_shown: (ids || []).slice(0, 10) }), year));
+    if (DB) return ok(tallyFrom(await rpc("cast_vote", { p_year: year, p_voter: voter(body.voter), p_song: id, p_name: name(), p_shown: (ids || []).slice(0, 12) }), year));
     const V = localVotes(); (V[year] ||= {})[voter(body.voter)] = id; local.set("aos-local-votes", V);
     return votes(year);
   }
