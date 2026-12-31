@@ -7,6 +7,7 @@
   const N = () => (SAVE() && S.count === 12 ? 12 : 10); // songs per year: "Save one song" can be played with 10 or 12
   const NK = () => (N() === 12 ? "-12" : ""); // the 12-song game keeps its own picks, Ultimate and votes
   const KK = (k) => k + (ED() ? "-ed" : "") + NK(); // storage key of the current kind
+  const YID = () => S.voter + (ED() ? "-ed" : ""); // year votes: one per player per year, shared by the 10- and 12-song games
   const VID = () => S.voter + (ED() ? "-ed" : "") + NK(); // endings (and the 12-song game) vote under their own player id, so matches and Ultimate stay separate
   const W = (one) => (ED() ? (one ? "ending" : "endings") : one ? "opening" : "openings");
   const L = (y) => (AOS.label ? AOS.label(y) : y); // song-mode years are stored as 10000 + year
@@ -634,7 +635,7 @@
     stopAudio(); S.phase = "saving"; $("#hint").textContent = "Saving your pick…";
     let res;
     try {
-      const r = await fetch("/api/vote", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ year: S.year, id: s.id, ids: S.songs.map((x) => x.id), voter: VID(), name: S.name }) });
+      const r = await fetch("/api/vote", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ year: S.year, id: s.id, ids: S.songs.map((x) => x.id), voter: YID(), name: S.name }) });
       res = await r.json(); if (!r.ok) throw new Error(res.error || "request failed");
     } catch (e) { toast("Could not save: " + e.message); S.phase = "pick"; refreshPick(); return; }
     S.picks[S.year] = { id: s.id, ids: S.songs.map((x) => x.id), at: new Date().toISOString().slice(0, 10) }; store.set(KK("aos-picks"), S.picks);
@@ -643,8 +644,7 @@
   function showVotes(res, pickedId, saved) {
     stopAudio(); S.phase = "votes";
     const g = $("#grid"); g.className = "grid reveal-mode votes" + (S.songs.length > 10 ? " twelve" : "");
-    const counts = res.counts || {}, idx = Object.fromEntries(S.songs.map((s, i) => [s.id, i]));
-    const total = S.songs.reduce((a, s) => a + (counts[s.id] || 0), 0); // shares of the players who saved one of these songs (the 10- and 12-song games vote on the same years)
+    const counts = res.counts || {}, total = res.total || 0, idx = Object.fromEntries(S.songs.map((s, i) => [s.id, i])); // shares of every vote for the year, so the 10- and 12-song games show the same %
     const order = [...S.songs].sort((a, b) => (counts[b.id] || 0) - (counts[a.id] || 0));
     order.forEach((s, k) => {
       const c = g.querySelector(`.card[data-i="${idx[s.id]}"]`), n = counts[s.id] || 0, pct = total ? (100 * n) / total : 0;
@@ -896,7 +896,7 @@
       <p class="match-note">${S.name ? `Other players see you as <b>${esc(S.name)}</b>.` : "Add your name on Your results (or in Settings) so other players can see who they match with."}</p>
       <div class="ult-actions"><button class="btn ghost" data-u="menu">Main menu</button></div>`); // "← Back" at the top already returns to your results
     const mine = Object.fromEntries(ULT_YEARS().map((y) => [y, pickedSong(y)]).filter(([, s]) => s).map(([y, s]) => [y, s.id]));
-    const [all, m] = await Promise.all([fetch("/api/votes").then((r) => r.json()).catch(() => null), fetch("/api/matches?voter=" + encodeURIComponent(VID())).then((r) => r.json()).catch(() => null)]);
+    const [all, m] = await Promise.all([fetch("/api/votes").then((r) => r.json()).catch(() => null), fetch("/api/matches?voter=" + encodeURIComponent(YID())).then((r) => r.json()).catch(() => null)]);
     if (S.phase !== "matches") return;
     // how often you agreed with the crowd (the most saved song of each year)
     let fav = 0, yrs = 0; const odd = [];
